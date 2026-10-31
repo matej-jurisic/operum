@@ -1,11 +1,11 @@
 import { Button, Group, Stack, Text, Title } from "@mantine/core";
-import { useForm } from "@mantine/form";
+import { UseFormReturnType } from "@mantine/form";
 
 // Mirrors @mantine/form's own useForm<Values extends Record<string, any>> constraint.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface AuthFormProps<T extends Record<string, any>> {
     mode: "login" | "register";
-    form: ReturnType<typeof useForm<T>>;
+    form: UseFormReturnType<T>;
     onSubmit: (values: T) => void;
     children: React.ReactNode;
     onSwitchMode: () => void;

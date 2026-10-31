@@ -353,7 +353,7 @@ function FeatureRow({
 }) {
     return (
         <Box id={id} className="home-section">
-            <Grid gutter={{ base: 32, md: 64 }} align="center">
+            <Grid gap={{ base: 32, md: 64 }} align="center">
                 <Grid.Col span={{ base: 12, md: 5 }}>
                     <Title order={2} mb="md">
                         {title}

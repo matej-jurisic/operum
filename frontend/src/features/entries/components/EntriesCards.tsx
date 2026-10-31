@@ -88,7 +88,7 @@ export function EntriesCards({
                                 />
                             )}
 
-                            <Grid gutter="xs">
+                            <Grid gap="xs">
                                 {displayFields.map((fieldValue) => (
                                     <Grid.Col
                                         key={fieldValue?.fieldId}

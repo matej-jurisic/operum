@@ -37,6 +37,7 @@ const sansFontStack =
 
 export const theme = createTheme({
     primaryColor: "brand",
+    defaultRadius: "sm",
     colors: { brand },
 
     fontFamily: sansFontStack,
