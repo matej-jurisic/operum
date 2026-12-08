@@ -165,7 +165,7 @@ cd frontend && npm install && npm run dev
 
 ## Stack
 
-Backend: .NET 9, ASP.NET Core, Entity Framework Core, PostgreSQL  
+Backend: .NET 10, ASP.NET Core, Entity Framework Core, PostgreSQL  
 Frontend: React 19, TypeScript, Vite, Mantine, MobX  
 Infrastructure: Docker, Nginx, Prometheus, Grafana
 

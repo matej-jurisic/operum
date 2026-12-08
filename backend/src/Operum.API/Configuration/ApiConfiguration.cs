@@ -82,7 +82,7 @@ namespace Operum.API.Configuration
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
                 // The API is only reached through the host's reverse proxy, so its X-Forwarded-For is trusted.
                 // Without this every anonymous request would carry the proxy's address and share one rate limit window.
-                options.KnownNetworks.Clear();
+                options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
             });
         }
