@@ -29,7 +29,13 @@ import { resolveTrackerIcon } from "../../../shared/constants/TrackerIcons";
 import navigationStore from "../../../shared/stores/NavigationStore";
 import { dashboardController } from "../api/dashboardController";
 import BoardActions from "../components/BoardActions";
-import BoardFormModal from "../components/BoardFormModal";
+import BoardFormModal, { BoardFormValues } from "../components/BoardFormModal";
+import {
+    boardThemeProps,
+    forcedColorScheme,
+    pickAppearance,
+} from "../appearance/boardAppearance";
+import "../appearance/BoardTheme.css";
 import { BoardToolbar } from "../components/BoardToolbar";
 import { DashboardGrid } from "../components/DashboardGrid";
 import { EditEntriesWidgetModal } from "../components/EditEntriesWidgetModal";
@@ -163,10 +169,21 @@ function DashboardContent({
         activeBoard.color && activeBoard.color in theme.colors
             ? activeBoard.color
             : theme.primaryColor;
+    const appearance = pickAppearance(activeBoard);
+
+    useEffect(() => {
+        navigationStore.setBoardChrome({
+            colorScheme: forcedColorScheme(appearance.colorScheme),
+            background: appearance.background,
+            color,
+        });
+    }, [appearance.colorScheme, appearance.background, color]);
+    useEffect(() => () => navigationStore.setBoardChrome(null), []);
 
     return (
         // Min height, not height: the toolbar can only stick while its parent is still on screen.
         <Stack
+            {...boardThemeProps(appearance, color)}
             mih="100%"
             gap="md"
             pb="md"
@@ -466,8 +483,12 @@ const DashboardPage = observer(function DashboardPage() {
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+    // Unsaved look from the open edit form, shown on the board behind it.
+    const [draft, setDraft] = useState<Partial<DashboardDto> | null>(null);
 
-    const activeBoard = boards.find((b) => b.id === dashboardId);
+    const savedBoard = boards.find((b) => b.id === dashboardId);
+    const activeBoard =
+        savedBoard && draft ? { ...savedBoard, ...draft } : savedBoard;
     useDocumentTitle(activeBoard?.name ?? "Dashboard");
 
     // The document is the scroller, so the gutter goes on <html> for as long as a board is open.
@@ -484,8 +505,8 @@ const DashboardPage = observer(function DashboardPage() {
     useEffect(() => {
         if (isLoadingBoards || boards.length === 0) return;
 
-        if (activeBoard) {
-            localStorage.setItem(LAST_BOARD_KEY, activeBoard.id);
+        if (savedBoard) {
+            localStorage.setItem(LAST_BOARD_KEY, savedBoard.id);
             return;
         }
 
@@ -495,13 +516,9 @@ const DashboardPage = observer(function DashboardPage() {
         const remembered = localStorage.getItem(LAST_BOARD_KEY);
         const target = boards.find((b) => b.id === remembered) ?? boards[0];
         navigate(`/dashboard/${target.id}`, { replace: true });
-    }, [isLoadingBoards, boards, activeBoard, dashboardId, navigate]);
+    }, [isLoadingBoards, boards, savedBoard, dashboardId, navigate]);
 
-    const handleCreate = async (values: {
-        name: string;
-        color?: string;
-        icon?: string;
-    }) => {
+    const handleCreate = async (values: BoardFormValues) => {
         try {
             const res = await dashboardController.createDashboard(values);
             setIsCreateOpen(false);
@@ -512,22 +529,17 @@ const DashboardPage = observer(function DashboardPage() {
         }
     };
 
-    const handleEdit = async (values: {
-        name: string;
-        color?: string;
-        icon?: string;
-        freeLayout?: boolean;
-        width?: DashboardWidth;
-    }) => {
-        if (!activeBoard) return;
+    const handleEdit = async (values: BoardFormValues) => {
+        if (!savedBoard) return;
         try {
-            await dashboardController.updateDashboard(activeBoard.id, {
+            await dashboardController.updateDashboard(savedBoard.id, {
                 ...values,
-                freeLayout: values.freeLayout ?? activeBoard.freeLayout,
-                width: values.width ?? activeBoard.width,
+                freeLayout: values.freeLayout ?? savedBoard.freeLayout,
+                width: values.width ?? savedBoard.width,
             });
-            setIsEditOpen(false);
             await navigationStore.refreshDashboards();
+            setIsEditOpen(false);
+            setDraft(null);
         } catch {
             // The api layer already surfaced the error
         }
@@ -632,10 +644,14 @@ const DashboardPage = observer(function DashboardPage() {
                 />
             </DashboardProvider>
 
-            {isEditOpen && (
+            {isEditOpen && savedBoard && (
                 <BoardFormModal
-                    board={activeBoard}
-                    onClose={() => setIsEditOpen(false)}
+                    board={savedBoard}
+                    onClose={() => {
+                        setIsEditOpen(false);
+                        setDraft(null);
+                    }}
+                    onPreview={setDraft}
                     onSubmit={handleEdit}
                 />
             )}

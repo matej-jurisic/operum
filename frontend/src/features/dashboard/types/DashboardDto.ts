@@ -390,7 +390,55 @@ export enum DashboardWidth {
     Narrow = 2,
 }
 
-export interface DashboardDto {
+export enum DashboardColorScheme {
+    Auto = 0,
+    Light = 1,
+    Dark = 2,
+}
+
+export enum DashboardCardStyle {
+    Soft = 0,
+    Outlined = 1,
+    Filled = 2,
+    Flat = 3,
+}
+
+export enum DashboardRadius {
+    Default = 0,
+    Square = 1,
+    Rounded = 2,
+}
+
+export enum DashboardDensity {
+    Comfortable = 0,
+    Compact = 1,
+    Spacious = 2,
+}
+
+export enum DashboardFont {
+    Sans = 0,
+    Serif = 1,
+    Mono = 2,
+}
+
+export enum DashboardBackground {
+    Dots = 0,
+    Plain = 1,
+    Grid = 2,
+    Glow = 3,
+}
+
+/** How a board looks. Every field's 0 value is the app's standard look. */
+export interface DashboardAppearance {
+    colorScheme: DashboardColorScheme;
+    cardStyle: DashboardCardStyle;
+    radius: DashboardRadius;
+    density: DashboardDensity;
+    font: DashboardFont;
+    background: DashboardBackground;
+}
+
+export interface DashboardDto extends DashboardAppearance {
     id: string;
     name: string;
     color?: string;
@@ -469,13 +517,13 @@ export interface DashboardItemDto {
     sources: DashboardItemSourceDto[];
 }
 
-export interface CreateDashboardDto {
+export interface CreateDashboardDto extends DashboardAppearance {
     name: string;
     color?: string;
     icon?: string;
 }
 
-export interface UpdateDashboardDto {
+export interface UpdateDashboardDto extends DashboardAppearance {
     name: string;
     color?: string;
     icon?: string;

@@ -1,12 +1,20 @@
+using Operum.Model.Enums;
+using Operum.Model.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace Operum.Model.DTOs.Dashboard.Requests
 {
-    public class CreateDashboardDto
+    public class CreateDashboardDto : IDashboardAppearance
     {
         [Required]
         public string Name { get; set; } = string.Empty;
         public string? Color { get; set; }
         public string? Icon { get; set; }
+        public DashboardColorScheme ColorScheme { get; set; }
+        public DashboardCardStyle CardStyle { get; set; }
+        public DashboardRadius Radius { get; set; }
+        public DashboardDensity Density { get; set; }
+        public DashboardFont Font { get; set; }
+        public DashboardBackground Background { get; set; }
     }
 }

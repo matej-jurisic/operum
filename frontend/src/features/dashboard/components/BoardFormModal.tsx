@@ -10,10 +10,16 @@ import {
     UnstyledButton,
     useMantineTheme,
 } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FaCircle } from "react-icons/fa";
 import IconPicker from "../../trackers/components/IconPicker";
-import { DashboardDto, DashboardWidth } from "../types/DashboardDto";
+import { AppearancePicker } from "../appearance/AppearancePicker";
+import { DEFAULT_APPEARANCE, pickAppearance } from "../appearance/boardAppearance";
+import {
+    DashboardAppearance,
+    DashboardDto,
+    DashboardWidth,
+} from "../types/DashboardDto";
 
 const widthOptions = [
     { label: "Full", value: String(DashboardWidth.Full) },
@@ -36,32 +42,50 @@ const colorOptions = [
     "violet",
 ];
 
+export interface BoardFormValues extends DashboardAppearance {
+    name: string;
+    color?: string;
+    icon?: string;
+    freeLayout?: boolean;
+    width?: DashboardWidth;
+}
+
 interface Props {
     board?: DashboardDto;
     onClose: () => void;
-    onSubmit: (values: {
-        name: string;
-        color?: string;
-        icon?: string;
-        freeLayout?: boolean;
-        width?: DashboardWidth;
-    }) => Promise<void>;
+    onSubmit: (values: BoardFormValues) => Promise<void>;
+    /** Fired as the color or look changes, so the board behind the form can show it unsaved. */
+    onPreview?: (draft: Partial<DashboardDto>) => void;
 }
 
-export default function BoardFormModal({ board, onClose, onSubmit }: Props) {
+export default function BoardFormModal({ board, onClose, onSubmit, onPreview }: Props) {
     const theme = useMantineTheme();
     const [name, setName] = useState(board?.name ?? "");
     const [color, setColor] = useState(board?.color ?? "indigo");
     const [icon, setIcon] = useState<string | undefined>(board?.icon);
     const [width, setWidth] = useState(board?.width ?? DashboardWidth.Full);
     const [freeLayout, setFreeLayout] = useState(board?.freeLayout ?? false);
+    const [appearance, setAppearance] = useState<DashboardAppearance>(
+        board ? pickAppearance(board) : DEFAULT_APPEARANCE,
+    );
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        onPreview?.({ color, ...appearance });
+    }, [onPreview, color, appearance]);
 
     const handleSubmit = async () => {
         if (!name.trim() || isSubmitting) return;
         setIsSubmitting(true);
         try {
-            await onSubmit({ name: name.trim(), color, icon, width, freeLayout });
+            await onSubmit({
+                name: name.trim(),
+                color,
+                icon,
+                width,
+                freeLayout,
+                ...appearance,
+            });
         } finally {
             setIsSubmitting(false);
         }
@@ -72,6 +96,7 @@ export default function BoardFormModal({ board, onClose, onSubmit }: Props) {
             opened
             onClose={onClose}
             title={board ? "Edit dashboard" : "New dashboard"}
+            size="lg"
             centered
         >
             <Stack gap="md">
@@ -110,6 +135,11 @@ export default function BoardFormModal({ board, onClose, onSubmit }: Props) {
                     </Group>
                 </Stack>
                 <IconPicker value={icon} onChange={setIcon} color={color} />
+                <AppearancePicker
+                    value={appearance}
+                    color={color}
+                    onChange={setAppearance}
+                />
                 {board && (
                     <>
                         <Stack gap="xs">

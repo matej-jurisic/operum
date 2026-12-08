@@ -14,7 +14,7 @@
 
 .dashboard-group-hug path {
     fill: var(--widget-surface);
-    stroke: var(--widget-border);
+    stroke: var(--board-group-border, var(--widget-border));
     stroke-width: 1px;
     filter: drop-shadow(0 1px 2px rgba(17, 20, 38, 0.06));
 }

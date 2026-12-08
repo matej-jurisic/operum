@@ -18,6 +18,7 @@
    The frame grows to the board's full height and the page scrolls past it: a fixed height
    with its own scrollbar would fight the drag-to-arrange gesture near the edges. */
 .dashboard-mobile-frame {
+    width: 100%;
     max-width: 400px;
     margin: 0 auto;
     padding: 16px;

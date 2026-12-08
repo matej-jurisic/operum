@@ -11,9 +11,9 @@
     padding: 6px;
     border: 1px solid var(--widget-border);
     border-radius: var(--mantine-radius-md);
-    background: color-mix(in srgb, var(--widget-surface) 88%, transparent);
+    background: color-mix(in srgb, var(--board-chrome-surface, var(--widget-surface)) 88%, transparent);
     backdrop-filter: blur(8px);
-    box-shadow: var(--mantine-shadow-xs);
+    box-shadow: var(--widget-shadow, var(--mantine-shadow-xs));
 }
 
 .board-toolbar-group {

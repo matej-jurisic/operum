@@ -17,7 +17,7 @@ namespace Operum.Model.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.8")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -159,8 +159,23 @@ namespace Operum.Model.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<int>("Background")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CardStyle")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Color")
                         .HasColumnType("text");
+
+                    b.Property<int>("ColorScheme")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Density")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Font")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("FreeLayout")
                         .HasColumnType("boolean");
@@ -173,6 +188,9 @@ namespace Operum.Model.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Radius")
                         .HasColumnType("integer");
 
                     b.Property<string>("UserId")

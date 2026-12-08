@@ -490,6 +490,9 @@ namespace Operum.Service.Services.Dashboards
 
         public async Task<Result<DashboardDto>> CreateDashboard(CreateDashboardDto dto)
         {
+            if (!DashboardAppearance.IsValid(dto))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("appearance"));
+
             var user = currentUserService.GetCurrentUser();
 
             var count = await db.Dashboards.CountAsync(d => d.UserId == user.Id);
@@ -509,6 +512,7 @@ namespace Operum.Service.Services.Dashboards
                 Order = maxOrder + 1,
                 UserId = user.Id
             };
+            dto.CopyTo(dashboard);
 
             db.Dashboards.Add(dashboard);
             await db.SaveChangesAsync();
@@ -524,12 +528,15 @@ namespace Operum.Service.Services.Dashboards
 
             if (!Enum.IsDefined(dto.Width))
                 return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("width"));
+            if (!DashboardAppearance.IsValid(dto))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("appearance"));
 
             dashboard.Name = dto.Name;
             dashboard.Color = dto.Color;
             dashboard.Icon = dto.Icon;
             dashboard.FreeLayout = dto.FreeLayout;
             dashboard.Width = dto.Width;
+            dto.CopyTo(dashboard);
 
             await db.SaveChangesAsync();
 
@@ -2115,16 +2122,21 @@ namespace Operum.Service.Services.Dashboards
                 .FirstOrDefaultAsync(d => d.Id == dashboardId && d.UserId == user.Id);
         }
 
-        private static DashboardDto MapToDto(Dashboard d) => new()
+        private static DashboardDto MapToDto(Dashboard d)
         {
-            Id = d.Id,
-            Name = d.Name,
-            Color = d.Color,
-            Icon = d.Icon,
-            FreeLayout = d.FreeLayout,
-            Width = d.Width,
-            Items = d.Items.OrderBy(i => i.Order).Select(MapToItemDto).ToList()
-        };
+            var dto = new DashboardDto
+            {
+                Id = d.Id,
+                Name = d.Name,
+                Color = d.Color,
+                Icon = d.Icon,
+                FreeLayout = d.FreeLayout,
+                Width = d.Width,
+                Items = d.Items.OrderBy(i => i.Order).Select(MapToItemDto).ToList()
+            };
+            d.CopyTo(dto);
+            return dto;
+        }
 
         private static DashboardItemDto MapToItemDto(DashboardItem item) => new()
         {

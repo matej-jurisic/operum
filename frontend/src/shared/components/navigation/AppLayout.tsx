@@ -7,6 +7,8 @@ import { areNotificationsEnabled } from "../../../features/notifications/config/
 import globalStore from "../../stores/GlobalStore";
 import inboxStore from "../../stores/InboxStore";
 import navigationStore from "../../stores/NavigationStore";
+import { pageBackground } from "../../../features/dashboard/appearance/boardAppearance";
+import { DashboardBackground } from "../../../features/dashboard/types/DashboardDto";
 import ErrorBoundary from "../ErrorBoundary";
 import AppSidebar from "./AppSidebar";
 import AppSpotlight from "./AppSpotlight";
@@ -71,10 +73,12 @@ const AppLayout = observer(() => {
 
     if (!globalStore.currentUser) return <Navigate to="/home" replace />;
 
-    const dotPattern =
-        colorScheme === "dark"
-            ? "radial-gradient(circle, rgba(255,255,255,0.07) 1px, transparent 1px)"
-            : "radial-gradient(circle, rgba(0,0,0,0.08) 1px, transparent 1px)";
+    const chrome = navigationStore.boardChrome;
+    const canvas = pageBackground(
+        chrome?.background ?? DashboardBackground.Dots,
+        colorScheme === "dark" ? "dark" : "light",
+        chrome?.color ?? "brand",
+    );
 
     return (
         <AppShell
@@ -112,7 +116,7 @@ const AppLayout = observer(() => {
 
             <AppShell.Main
                 h="100%"
-                style={{ backgroundImage: dotPattern, backgroundSize: "28px 28px" }}
+                style={canvas}
             >
                 <ErrorBoundary resetKey={location.pathname}>
                     <Outlet />

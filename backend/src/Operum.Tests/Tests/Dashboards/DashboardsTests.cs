@@ -3197,6 +3197,53 @@ namespace Operum.Tests.Tests.Dashboards
         }
 
         [Fact]
+        public async Task Dashboard_SavesAppearanceOnCreateAndUpdate()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var created = await Data(await client.PostAsJsonAsync("dashboard", new CreateDashboardDto
+            {
+                Name = "Terminal",
+                ColorScheme = DashboardColorScheme.Dark,
+                CardStyle = DashboardCardStyle.Outlined,
+                Radius = DashboardRadius.Square,
+                Density = DashboardDensity.Compact,
+                Font = DashboardFont.Mono,
+                Background = DashboardBackground.Grid,
+            }));
+            Assert.Equal((int)DashboardColorScheme.Dark, created.GetProperty("colorScheme").GetInt32());
+            Assert.Equal((int)DashboardCardStyle.Outlined, created.GetProperty("cardStyle").GetInt32());
+            Assert.Equal((int)DashboardRadius.Square, created.GetProperty("radius").GetInt32());
+            Assert.Equal((int)DashboardDensity.Compact, created.GetProperty("density").GetInt32());
+            Assert.Equal((int)DashboardFont.Mono, created.GetProperty("font").GetInt32());
+            Assert.Equal((int)DashboardBackground.Grid, created.GetProperty("background").GetInt32());
+
+            var dashboardId = created.GetProperty("id").GetString();
+            var updated = await Data(await client.PutAsJsonAsync($"dashboard/{dashboardId}", new UpdateDashboardDto
+            {
+                Name = "Notebook",
+                Font = DashboardFont.Serif,
+                Background = DashboardBackground.Glow,
+            }));
+            Assert.Equal((int)DashboardColorScheme.Auto, updated.GetProperty("colorScheme").GetInt32());
+            Assert.Equal((int)DashboardFont.Serif, updated.GetProperty("font").GetInt32());
+            Assert.Equal((int)DashboardBackground.Glow, updated.GetProperty("background").GetInt32());
+
+            var invalidUpdate = await client.PutAsJsonAsync($"dashboard/{dashboardId}",
+                new UpdateDashboardDto { Name = "Bad", CardStyle = (DashboardCardStyle)42 });
+            Assert.Equal(HttpStatusCode.BadRequest, invalidUpdate.StatusCode);
+
+            var invalidCreate = await client.PostAsJsonAsync("dashboard",
+                new CreateDashboardDto { Name = "Bad", Font = (DashboardFont)42 });
+            Assert.Equal(HttpStatusCode.BadRequest, invalidCreate.StatusCode);
+
+            // The fixture shares one database, and other tests need room under the dashboard cap.
+            (await client.DeleteAsync($"dashboard/{dashboardId}")).EnsureSuccessStatusCode();
+        }
+
+        [Fact]
         public async Task UpdateItemAppearance_AutoHeight_OnlyAppliesToNotesAndEntries()
         {
             var client = _factory.CreateClientWithCookies();
