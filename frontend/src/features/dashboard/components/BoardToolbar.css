@@ -37,3 +37,25 @@
     border-radius: var(--mantine-radius-md);
     background: var(--widget-surface);
 }
+
+@media (max-width: 48em) {
+    .board-toolbar-group {
+        flex: 1 1 100%;
+    }
+
+    .board-toolbar-filter {
+        flex: 1 1 auto;
+    }
+
+    .board-toolbar-quickadds > .board-toolbar-item {
+        flex: 1 0 auto;
+    }
+
+    .board-toolbar-quickadds .board-toolbar-item > .mantine-Button-root {
+        flex: 1 1 auto;
+    }
+
+    .board-toolbar-quickadd-label {
+        display: none;
+    }
+}

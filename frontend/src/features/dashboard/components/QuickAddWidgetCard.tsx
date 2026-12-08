@@ -111,8 +111,12 @@ export function QuickAddWidgetCard({
           }
           rightSection={<TbPlus size={14} />}
           onClick={handleOpen}
+          title={tracker?.name ?? "Quick add"}
+          aria-label={tracker?.name ?? "Quick add"}
         >
-          {tracker?.name ?? "Quick add"}
+          <span className="board-toolbar-quickadd-label">
+            {tracker?.name ?? "Quick add"}
+          </span>
         </Button>
         {isConfiguring && (
           <ToolbarItemControls

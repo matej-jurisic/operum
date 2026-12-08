@@ -52,7 +52,7 @@ export function BoardToolbar({
                     />
                 ))}
             </Group>
-            <Group gap="xs" className="board-toolbar-group" justify="flex-end">
+            <Group gap="xs" className="board-toolbar-group board-toolbar-quickadds" justify="flex-end">
                 {quickAdds.map((widget) => {
                     const config = parseQuickAddConfig(widget.config);
                     return config ? (
