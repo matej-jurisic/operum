@@ -25,19 +25,21 @@
     shape-rendering: crispEdges;
 }
 
-/* Floats above the group's top-left corner instead of reserving in-flow space: a group's
-   members keep their own root-grid positions regardless of whether a header is shown.
-   translateY sits it entirely above the hug shape's top edge (its `top` is the shape's own
-   corner) so it never overlaps the first member's own header/edit controls underneath. */
+/* Fills the static row the grid reserves above a group, the header sitting on its floor
+   just above the group's shape. */
+.dashboard-group-header-tile {
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    cursor: default;
+}
+
 .dashboard-group-header {
-    position: absolute;
-    transform: translateY(calc(-100% - 6px));
-    z-index: 2;
     display: flex;
     align-items: center;
     gap: 6px;
-    width: auto;
-    max-width: calc(100% - 8px);
+    min-width: 0;
+    max-width: 100%;
     padding: 4px 6px;
     border: 1px solid var(--mantine-color-default-border);
     border-radius: var(--mantine-radius-sm);

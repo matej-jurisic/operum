@@ -7,6 +7,7 @@ import {
   LayoutVariants,
   SaveTabsContainerDto,
   WidgetTypes,
+  parseTextWidgetConfig,
 } from "../types/DashboardDto";
 import type { Layout, LayoutItem } from "@snapgridjs/react";
 import { noCompactor, verticalCompactor } from "@snapgridjs/react";
@@ -222,6 +223,90 @@ export const rowsForPixels = (px: number, variant: LayoutVariant) => {
   const gap = VARIANTS[variant].margin[1];
   return Math.max(MIN_HEIGHT, Math.ceil((px + gap) / (ROW_HEIGHT + gap)));
 };
+
+export const groupName = (group: DashboardWidgetDto) =>
+  parseTextWidgetConfig(group.config)?.text.trim() || "";
+
+/** Whether a group shows a header at all: always while arranging, otherwise only once named. */
+export const hasGroupHeader = (group: DashboardWidgetDto, isConfiguring: boolean) =>
+  isConfiguring || groupName(group).length > 0;
+
+const GROUP_HEADER_KEY_PREFIX = "group-header:";
+
+export const groupHeaderKey = (groupId: string) =>
+  `${GROUP_HEADER_KEY_PREFIX}${groupId}`;
+
+export const isGroupHeaderKey = (key: string) =>
+  key.startsWith(GROUP_HEADER_KEY_PREFIX);
+
+// A row of buttons while arranging, just the name otherwise.
+const GROUP_HEADER_PX_ARRANGING = 38;
+const GROUP_HEADER_PX_READING = 32;
+
+export const groupHeaderRows = (variant: LayoutVariant, isConfiguring: boolean) =>
+  rowsForPixels(
+    isConfiguring ? GROUP_HEADER_PX_ARRANGING : GROUP_HEADER_PX_READING,
+    variant,
+  );
+
+export interface GroupHeaderSlot {
+  groupId: string;
+  memberIds: ReadonlySet<string>;
+}
+
+/** Opens a static row above each group's members for its header, so the header never
+    covers another widget. Takes and returns packed layouts; undo with withoutGroupHeaders
+    before saving. */
+export function withGroupHeaders(
+  layout: Layout,
+  groups: GroupHeaderSlot[],
+  rows: number,
+  cols: number,
+  free: boolean,
+): Layout {
+  const slots = groups.flatMap(({ groupId, memberIds }) => {
+    const members = layout.filter((it) => memberIds.has(it.i));
+    if (members.length === 0) return [];
+    const x = Math.min(...members.map((it) => it.x));
+    const right = Math.max(...members.map((it) => it.x + it.w));
+    return [{ groupId, x, w: right - x, y: Math.min(...members.map((it) => it.y)) }];
+  });
+  if (slots.length === 0) return layout;
+
+  const headersAt = (y: number, inclusive: boolean) =>
+    slots.filter((s) => (inclusive ? s.y <= y : s.y < y)).length;
+
+  const shifted = layout.map((it) => ({
+    ...it,
+    y: it.y + rows * headersAt(it.y, true),
+  }));
+  const headers: LayoutItem[] = slots.map((s) => ({
+    i: groupHeaderKey(s.groupId),
+    x: s.x,
+    y: s.y + rows * headersAt(s.y, false),
+    w: s.w,
+    h: rows,
+  }));
+
+  return compactLayout([...headers, ...shifted], cols, free).map((it) =>
+    isGroupHeaderKey(it.i) ? { ...it, static: true } : it,
+  );
+}
+
+/** Inverse of withGroupHeaders: drops the header rows, back to stored coordinates. */
+export function withoutGroupHeaders(layout: Layout): Layout {
+  const headers = layout.filter((it) => isGroupHeaderKey(it.i));
+  if (headers.length === 0) return layout;
+  return layout
+    .filter((it) => !isGroupHeaderKey(it.i))
+    .map((it) => {
+      const above = headers.reduce(
+        (sum, h) => (h.y + h.h <= it.y ? sum + h.h : sum),
+        0,
+      );
+      return { ...it, y: Math.max(0, it.y - above) };
+    });
+}
 
 /** Mirrors react-grid-layout's own item-positioning math (colWidth from the container
     width, then each item's top/left/width/height from its grid units) so the pixel rects

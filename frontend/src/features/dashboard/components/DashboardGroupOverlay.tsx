@@ -6,13 +6,13 @@ import type { Layout } from "@snapgridjs/react";
 import {
   DashboardWidgetDto,
   LayoutVariant,
-  parseTextWidgetConfig,
 } from "../types/DashboardDto";
 import {
   COLS,
   DashboardTileCallbacks,
   ROW_HEIGHT,
   VARIANTS,
+  groupName,
   layoutToPixelRects,
 } from "./dashboardGridLayout";
 import { huggingShapePath, ShapeRect } from "./containerShape";
@@ -71,16 +71,7 @@ function dividerSegments(rects: ShapeRect[], gap: number): Segment[] {
   return segments;
 }
 
-function boundingCorner(rects: ShapeRect[]): { x: number; y: number } | null {
-  if (rects.length === 0) return null;
-  return {
-    x: Math.min(...rects.map((r) => r.x)),
-    y: Math.min(...rects.map((r) => r.y)),
-  };
-}
-
-/** The pixel geometry shared by a group's shape and its header: computed once so drawing
-    the hull and anchoring the header to its corner never drift apart. */
+/** The pixel geometry of a group's shape, in the grid's own coordinate space. */
 function useGroupHugGeometry({ layout, width, variant }: GeometryProps) {
   const margin = VARIANTS[variant].margin;
 
@@ -107,15 +98,13 @@ function useGroupHugGeometry({ layout, width, variant }: GeometryProps) {
     [rects, variant],
   );
 
-  const corner = useMemo(() => boundingCorner(rects), [rects]);
-
   const dividers = useMemo(
     () => dividerSegments(rects, margin[0]),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- margin is derived from variant
     [rects, variant],
   );
 
-  return { hugPath, corner, dividers };
+  return { hugPath, dividers };
 }
 
 /** The shape that hugs a group's members (see containerShape.ts): rendered *before* the
@@ -149,90 +138,73 @@ export function DashboardGroupHug({
 }
 
 interface HeaderProps extends DashboardTileCallbacks {
-  /** The Container item itself: carries the group's id/name, but no placement of its own
-      (a Container owns no X/Y/W/H -- its footprint is wherever its members are). */
+  /** The Container item itself: carries the group's id/name, but no placement of its own. */
   group: DashboardWidgetDto;
-  layout: Layout;
-  width: number;
-  variant: LayoutVariant;
+  memberCount: number;
   isConfiguring: boolean;
   color: string | undefined;
 }
 
-/** The floating name/edit/remove header, anchored above the group's top-left corner:
-    rendered *after* the grid's tiles, so it (and its clickable buttons) sit above them,
-    unlike the hug shape. Renaming and membership are both handled by the edit dialog
-    `onEdit` opens (EditGroupModal), not here. */
+/** The group's name/edit/remove header. Rendered as a static tile in the row the grid
+    reserves above the group's members (see withGroupHeaders), so it never covers a widget.
+    Renaming and membership are both handled by the edit dialog `onEdit` opens. */
 export function DashboardGroupHeader({
   group,
-  layout,
-  width,
-  variant,
+  memberCount,
   isConfiguring,
   color,
   ...callbacks
 }: HeaderProps) {
-  const name = parseTextWidgetConfig(group.config)?.text.trim() || "";
+  const name = groupName(group);
   const hasName = name.length > 0;
-  const showHeader = hasName || isConfiguring;
-
-  const { corner } = useGroupHugGeometry({ layout, width, variant });
-  if (!showHeader || !corner) return null;
 
   return (
-    <div
-      className="dashboard-group-header"
-      // Floats above the shape's top edge (translateY in the stylesheet) rather than
-      // inside it: anchoring inside would land it right on top of the first member's own
-      // header/edit controls, since members no longer have a reserved header strip above
-      // them the way a container's old nested sub-grid did.
-      style={{ top: corner.y, left: corner.x + 4 }}
-    >
-      {/* No drag grip yet: grabbing the whole group by its header is a later addition
-          (moving members individually already works, same as any other widget). */}
-      <Text
-        size="sm"
-        fw={600}
-        c={hasName ? undefined : "dimmed"}
-        className="dashboard-group-title"
-        title={name || "Group"}
-      >
-        {name || "Group"}
-      </Text>
-      {isConfiguring && callbacks.onDistributeGroup && layout.length > 1 && (
-        <ActionIcon
-          size="md"
-          color={color}
-          variant="outline"
-          aria-label="Even out widths"
-          title="Even out widths"
-          onClick={() => callbacks.onDistributeGroup?.(group.id)}
+    <div className="dashboard-group-header-tile">
+      <div className="dashboard-group-header">
+        <Text
+          size="sm"
+          fw={600}
+          c={hasName ? undefined : "dimmed"}
+          className="dashboard-group-title"
+          title={name || "Group"}
         >
-          <TbLayoutColumns size={18} />
-        </ActionIcon>
-      )}
-      {isConfiguring && callbacks.onEdit && (
-        <ActionIcon
-          size="md"
-          color={color}
-          variant="outline"
-          aria-label="Rename group"
-          onClick={() => callbacks.onEdit?.(group.id)}
-        >
-          <MdEdit size={18} />
-        </ActionIcon>
-      )}
-      {isConfiguring && callbacks.onRemove && (
-        <ActionIcon
-          size="md"
-          color={color}
-          variant="outline"
-          aria-label="Remove group"
-          onClick={() => callbacks.onRemove?.(group.id)}
-        >
-          <MdDelete size={18} />
-        </ActionIcon>
-      )}
+          {name || "Group"}
+        </Text>
+        {isConfiguring && callbacks.onDistributeGroup && memberCount > 1 && (
+          <ActionIcon
+            size="md"
+            color={color}
+            variant="outline"
+            aria-label="Even out widths"
+            title="Even out widths"
+            onClick={() => callbacks.onDistributeGroup?.(group.id)}
+          >
+            <TbLayoutColumns size={18} />
+          </ActionIcon>
+        )}
+        {isConfiguring && callbacks.onEdit && (
+          <ActionIcon
+            size="md"
+            color={color}
+            variant="outline"
+            aria-label="Rename group"
+            onClick={() => callbacks.onEdit?.(group.id)}
+          >
+            <MdEdit size={18} />
+          </ActionIcon>
+        )}
+        {isConfiguring && callbacks.onRemove && (
+          <ActionIcon
+            size="md"
+            color={color}
+            variant="outline"
+            aria-label="Remove group"
+            onClick={() => callbacks.onRemove?.(group.id)}
+          >
+            <MdDelete size={18} />
+          </ActionIcon>
+        )}
+      </div>
     </div>
   );
 }

@@ -28,28 +28,24 @@ export function AnalyticCardHeader({
   actions,
   compact,
 }: Props) {
-  // Float edit/remove over the card while arranging so they don't grow the header and shift content.
-  const floatControls = isConfiguring && !compact;
-
   return (
     <Group
       className={CARD_HEADER_CLASS}
-      justify={compact ? "center" : "space-between"}
-      align={compact ? "center" : "flex-start"}
+      justify={compact ? "flex-end" : "space-between"}
+      align="flex-start"
       wrap="nowrap"
       w="100%"
       h={compact ? "100%" : "auto"}
       gap="xs"
-      pos={compact ? "absolute" : floatControls ? "relative" : "inherit"}
+      pos={compact ? "absolute" : "inherit"}
       top={compact ? 0 : undefined}
       left={compact ? 0 : undefined}
-      right={compact ? layout.padding : undefined}
       style={{
         zIndex: compact && isConfiguring ? 10 : "auto",
         // Disabled here so the empty compact header doesn't block taps to what's under it; icons opt back in below.
         pointerEvents: compact ? "none" : undefined,
+        padding: compact ? 4 : undefined,
       }}
-      p={0}
     >
       {!compact && (
         <Group
@@ -72,22 +68,7 @@ export function AnalyticCardHeader({
           {titleAdornment}
         </Group>
       )}
-      <Group
-        gap="xs"
-        wrap="nowrap"
-        align="center"
-        pos={floatControls ? "absolute" : undefined}
-        top={floatControls ? 0 : undefined}
-        left={floatControls ? "50%" : undefined}
-        style={{
-          zIndex: floatControls ? 10 : undefined,
-          transform: floatControls ? "translateX(-50%)" : undefined,
-          background: floatControls ? "var(--mantine-color-body)" : undefined,
-          borderRadius: floatControls
-            ? "var(--mantine-radius-sm)"
-            : undefined,
-        }}
-      >
+      <Group gap="xs" wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
         {actions}
         {isConfiguring && onEdit && (
           <ActionIcon
@@ -96,7 +77,7 @@ export function AnalyticCardHeader({
             variant="outline"
             style={{ pointerEvents: "auto" }}
             onClick={() => onEdit(analyticId)}
-              aria-label="Edit widget"
+            aria-label="Edit widget"
           >
             <MdEdit size={18} />
           </ActionIcon>
@@ -108,7 +89,7 @@ export function AnalyticCardHeader({
             variant="outline"
             style={{ pointerEvents: "auto" }}
             onClick={() => onRemove(analyticId)}
-              aria-label="Remove widget"
+            aria-label="Remove widget"
           >
             <MdDelete size={18} />
           </ActionIcon>

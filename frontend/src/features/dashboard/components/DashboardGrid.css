@@ -124,14 +124,11 @@
     border-bottom: 2px solid var(--mantine-color-dimmed);
 }
 
-/* The grip the narrow grid drags a widget by, floating over the middle of the card's left
-   edge. It is kept clear of the top edge on purpose: a container or tabs header floated
-   over the top of a widget during arrange then never lands on top of the grip. */
+/* The grip the narrow grid drags a widget by, in the card's top-left corner. */
 .dashboard-drag-handle {
     position: absolute;
-    top: 50%;
+    top: 4px;
     left: 4px;
-    transform: translateY(-50%);
     z-index: 3;
     display: flex;
     align-items: center;
@@ -155,6 +152,11 @@
 
 .dashboard-drag-handle:active {
     cursor: grabbing;
+}
+
+/* Clears the grip so the card's title starts beside it rather than under it. */
+.dashboard-grid.is-editing .dashboard-widget:has(> .dashboard-drag-handle) .analytic-card-header {
+    padding-left: 24px;
 }
 
 /* Full size when there is room, shrinking to nothing once the grip itself does. */
