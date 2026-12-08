@@ -2,7 +2,9 @@ import {
     Button,
     Group,
     Modal,
+    SegmentedControl,
     Stack,
+    Switch,
     Text,
     TextInput,
     UnstyledButton,
@@ -11,7 +13,13 @@ import {
 import { useState } from "react";
 import { FaCircle } from "react-icons/fa";
 import IconPicker from "../../trackers/components/IconPicker";
-import { DashboardDto } from "../types/DashboardDto";
+import { DashboardDto, DashboardWidth } from "../types/DashboardDto";
+
+const widthOptions = [
+    { label: "Full", value: String(DashboardWidth.Full) },
+    { label: "Wide", value: String(DashboardWidth.Wide) },
+    { label: "Narrow", value: String(DashboardWidth.Narrow) },
+];
 
 const colorOptions = [
     "indigo",
@@ -35,6 +43,8 @@ interface Props {
         name: string;
         color?: string;
         icon?: string;
+        freeLayout?: boolean;
+        width?: DashboardWidth;
     }) => Promise<void>;
 }
 
@@ -43,13 +53,15 @@ export default function BoardFormModal({ board, onClose, onSubmit }: Props) {
     const [name, setName] = useState(board?.name ?? "");
     const [color, setColor] = useState(board?.color ?? "indigo");
     const [icon, setIcon] = useState<string | undefined>(board?.icon);
+    const [width, setWidth] = useState(board?.width ?? DashboardWidth.Full);
+    const [freeLayout, setFreeLayout] = useState(board?.freeLayout ?? false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async () => {
         if (!name.trim() || isSubmitting) return;
         setIsSubmitting(true);
         try {
-            await onSubmit({ name: name.trim(), color, icon });
+            await onSubmit({ name: name.trim(), color, icon, width, freeLayout });
         } finally {
             setIsSubmitting(false);
         }
@@ -98,6 +110,28 @@ export default function BoardFormModal({ board, onClose, onSubmit }: Props) {
                     </Group>
                 </Stack>
                 <IconPicker value={icon} onChange={setIcon} color={color} />
+                {board && (
+                    <>
+                        <Stack gap="xs">
+                            <Text size="sm" fw={500}>
+                                Width on large screens
+                            </Text>
+                            <SegmentedControl
+                                color={color}
+                                data={widthOptions}
+                                value={String(width)}
+                                onChange={(v) => setWidth(Number(v) as DashboardWidth)}
+                            />
+                        </Stack>
+                        <Switch
+                            color={color}
+                            label="Free placement"
+                            description="Widgets stay where you drop them instead of moving up to fill gaps."
+                            checked={freeLayout}
+                            onChange={(e) => setFreeLayout(e.currentTarget.checked)}
+                        />
+                    </>
+                )}
                 <Group justify="flex-end">
                     <Button variant="default" onClick={onClose}>
                         Cancel

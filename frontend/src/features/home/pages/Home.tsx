@@ -671,7 +671,7 @@ const SECTION_COPY: Record<
     widgets: {
         title: "Widgets",
         description:
-            "A dashboard is a grid of widgets you drag into place, with separate desktop and mobile layouts.",
+            "A dashboard is a grid of widgets you drag into place, with separate desktop, tablet, and mobile layouts.",
         diagram: <WidgetsDiagram />,
     },
     integrations: {

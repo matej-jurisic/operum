@@ -29,6 +29,7 @@ export function GroupWidgetsForm({ widgets, color, onBack, onAdd }: Props) {
     const candidates = widgets.filter(
         (w) =>
             !w.parentItemId &&
+            !w.pinned &&
             w.type !== WidgetTypes.Container &&
             w.type !== WidgetTypes.TabsContainer &&
             w.layout.displayMode !== DashboardItemDisplayMode.Hidden,

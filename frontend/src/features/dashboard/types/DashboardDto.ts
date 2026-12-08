@@ -80,6 +80,16 @@ export interface QuickAddWidgetConfig {
     trackerId: string;
 }
 
+export function parseQuickAddConfig(config: string | undefined): QuickAddWidgetConfig | null {
+    if (!config) return null;
+    try {
+        const parsed = JSON.parse(config);
+        return typeof parsed?.trackerId === "string" ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
 /** The tracker summary a QuickAdd widget's button is rendered from, resolved server-side
     so the card never has to fetch its own tracker just to show a name/color/icon. */
 export interface QuickAddTrackerDto {
@@ -282,15 +292,29 @@ export interface WidgetLayoutDto {
     h: number;
 }
 
-/** How an Analytic/Entries widget is drawn on one of the board's two grids. Set
-    independently per grid, so a chart can be shown in full on desktop and collapsed (or
-    dropped) on mobile. Serialized as its numeric value. */
+/** Inside a group, Panel and Bare both render flat. */
+export enum DashboardItemSurface {
+    Panel = 0,
+    Bare = 1,
+    Emphasized = 2,
+}
+
+/** Null-free fields only are applied; each is refused for item types it doesn't belong to. */
+export interface UpdateDashboardItemAppearanceDto {
+    surface?: DashboardItemSurface;
+    pinned?: boolean;
+    dividers?: boolean;
+    autoHeight?: boolean;
+}
+
+/** How a widget is drawn on one of the board's grids, set independently per grid.
+    Expandable is Analytic/Entries only. Serialized as its numeric value. */
 export enum DashboardItemDisplayMode {
     /** Drawn inline at the size it was given on the grid. */
     Full = 0,
     /** Drawn as a small button that opens the widget at full size in a modal. */
     Expandable = 1,
-    /** Not drawn on this grid at all. Reachable from the board's hidden-widgets list. */
+    /** Not on this layout. Listed in the board's "not on this layout" list while arranging. */
     Hidden = 2,
 }
 
@@ -300,6 +324,7 @@ export interface DashboardWidgetLayoutDto extends WidgetLayoutDto {
 
 export const LayoutVariants = {
     Desktop: "desktop",
+    Tablet: "tablet",
     Mobile: "mobile",
 } as const;
 
@@ -317,6 +342,8 @@ export interface DashboardWidgetDto {
     parentTabId?: string;
     layout: DashboardWidgetLayoutDto;
     mobileLayout: DashboardWidgetLayoutDto;
+    /** In DASHBOARD_TABLET_GRID_COLUMNS columns; flat like the mobile grid. */
+    tabletLayout: DashboardWidgetLayoutDto;
     config?: string;
     analytic?: AnalyticDto;
     quickAddTracker?: QuickAddTrackerDto;
@@ -326,6 +353,14 @@ export interface DashboardWidgetDto {
     /** This placement's color override (EditWidgetModal), beating trackerColor and the
         dashboard's own color. Only ever set for a single-tracker widget. */
     color?: string;
+    /** Analytic/Entries only. */
+    surface: DashboardItemSurface;
+    /** Filter/QuickAdd only: drawn in the board toolbar instead of on either grid. */
+    pinned: boolean;
+    /** Container only. */
+    dividers: boolean;
+    /** Note/Entries only: the cell grows to fit the content instead of using its stored height. */
+    autoHeight: boolean;
 }
 
 /** Creates a Container and tags every named item as its member in one step. A Container
@@ -348,11 +383,21 @@ export interface UpdateDashboardLayoutDto {
     items: DashboardLayoutItemDto[];
 }
 
+/** Caps how wide the board renders on a large screen. */
+export enum DashboardWidth {
+    Full = 0,
+    Wide = 1,
+    Narrow = 2,
+}
+
 export interface DashboardDto {
     id: string;
     name: string;
     color?: string;
     icon?: string;
+    /** Widgets stay where they are dropped instead of floating up to close gaps. */
+    freeLayout: boolean;
+    width: DashboardWidth;
     items: DashboardItemDto[];
 }
 
@@ -393,6 +438,7 @@ export interface DashboardItemDto {
     parentTabId?: string;
     layout: DashboardWidgetLayoutDto;
     mobileLayout: DashboardWidgetLayoutDto;
+    tabletLayout: DashboardWidgetLayoutDto;
     config?: string;
     name: string;
     /** The widget's own name, before the auto-generated fallback in `name` is applied. Null
@@ -433,6 +479,14 @@ export interface UpdateDashboardDto {
     name: string;
     color?: string;
     icon?: string;
+    freeLayout: boolean;
+    width: DashboardWidth;
+}
+
+/** Puts an item on, or takes it off, one layout. A widget shown again lands at the bottom. */
+export interface SetDashboardItemVisibilityDto {
+    variant: LayoutVariant;
+    visible: boolean;
 }
 
 export interface CreateAndPlaceWidgetSourceDto {
@@ -456,6 +510,7 @@ export interface CreateAndPlaceWidgetDto {
     /** Goal widgets only: a GoalDirection value. Left unset behaves as HigherIsBetter. */
     goalDirection?: string;
     displayMode?: DashboardItemDisplayMode;
+    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode?: DashboardItemDisplayMode;
     /** Line charts only; defaults to true (0-anchored) server-side when omitted. */
     yAxisFromZero?: boolean;
@@ -482,6 +537,7 @@ export interface CreateAndPlaceEntriesWidgetDto {
     /** A view of the tracker whose filters and sorting the table reads through. */
     viewId?: string | null;
     displayMode?: DashboardItemDisplayMode;
+    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode?: DashboardItemDisplayMode;
 }
 
@@ -506,6 +562,8 @@ export interface UpdateDashboardItemDto {
         widget is placed on. Cleared when left blank, same as at creation. */
     name?: string;
     displayMode: DashboardItemDisplayMode;
+    /** Omitted leaves the stored tablet mode alone. */
+    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode: DashboardItemDisplayMode;
     /** Line charts only: whether the Y axis starts at zero or is fitted to the data range. */
     yAxisFromZero: boolean;
@@ -537,6 +595,8 @@ export interface UpdateDashboardEntriesItemDto {
     /** Null clears the view. */
     viewId?: string | null;
     displayMode: DashboardItemDisplayMode;
+    /** Omitted leaves the stored tablet mode alone. */
+    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode: DashboardItemDisplayMode;
 }
 

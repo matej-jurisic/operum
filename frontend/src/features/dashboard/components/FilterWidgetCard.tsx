@@ -10,7 +10,7 @@ import {
     UnstyledButton,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { TbFilter } from "react-icons/tb";
 import DynamicDateValueInput from "../../../shared/components/DynamicDateValueInput";
@@ -18,6 +18,8 @@ import { renderResolvedDateValue } from "../../../shared/utils/formatters/ValueR
 import { useCardLayout } from "../../analytics/components/cardSizing";
 import { WidgetShell } from "../../analytics/components/WidgetShell";
 import { FilterWidgetDto } from "../types/DashboardDto";
+import { PinActionIcon } from "./PinActionIcon";
+import { ToolbarItemControls } from "./ToolbarItemControls";
 import {
     clauseLabel,
     DATE_TYPES,
@@ -45,6 +47,10 @@ interface Props {
         itemId: string,
         values: Record<string, string | null>,
     ) => void;
+    onPin?: (itemId: string) => void;
+    /** Renders as a compact chip in the board toolbar instead of a grid tile. */
+    toolbar?: boolean;
+    onUnpin?: (itemId: string) => void;
 }
 
 /** A clause left blank is simply not applied. */
@@ -57,6 +63,9 @@ export function FilterWidgetCard({
     onRemove,
     onEdit,
     onSetValues,
+    onPin,
+    toolbar,
+    onUnpin,
 }: Props) {
     const layout = useCardLayout(true);
     const clauses = filter?.clauses ?? [];
@@ -180,21 +189,7 @@ export function FilterWidgetCard({
         ];
     });
 
-    return (
-        <WidgetShell
-            layout={layout}
-            fillHeight
-            flat={flat}
-            isConfiguring={isConfiguring}
-            color={color}
-            itemId={widgetId}
-            onRemove={onRemove}
-            onEdit={onEdit}
-            title="Filters"
-            compactHeader
-            padding={0}
-            bodyProps={{ h: "100%" }}
-            after={
+    const modal = (
                 <Modal
                     opened={editing}
                     onClose={() => setEditing(false)}
@@ -490,14 +485,18 @@ export function FilterWidgetCard({
                         </Group>
                     </Stack>
                 </Modal>
-            }
-        >
-            {clauses.length > 0 ? (
+    );
+
+    // A toolbar chip sizes to its content, where flex-basis 0 would collapse it.
+    const grow = toolbar ? "0 1 auto" : 1;
+
+    const body: ReactNode =
+            clauses.length > 0 ? (
                 <Group
                     wrap="nowrap"
                     gap={8}
                     style={{
-                        flex: 1,
+                        flex: grow,
                         minHeight: 0,
                         padding: "0 12px",
                         overflow: "hidden",
@@ -512,7 +511,7 @@ export function FilterWidgetCard({
                         <UnstyledButton
                             onClick={openEditor}
                             disabled={isConfiguring}
-                            style={{ flex: 1, textAlign: "left" }}
+                            style={{ flex: grow, textAlign: "left" }}
                         >
                             <Text size="sm" c="dimmed">
                                 Set filters…
@@ -523,7 +522,7 @@ export function FilterWidgetCard({
                             wrap="nowrap"
                             gap="md"
                             style={{
-                                flex: 1,
+                                flex: grow,
                                 minWidth: 0,
                                 overflowX: "auto",
                                 overflowY: "hidden",
@@ -535,7 +534,7 @@ export function FilterWidgetCard({
                                     gap={4}
                                     wrap="nowrap"
                                     justify="space-between"
-                                    style={{ flex: 1, minWidth: 0 }}
+                                    style={{ flex: grow, minWidth: 0 }}
                                 >
                                     {row.shift && (
                                         <ActionIcon
@@ -556,7 +555,7 @@ export function FilterWidgetCard({
                                     <UnstyledButton
                                         onClick={openEditor}
                                         disabled={isConfiguring}
-                                        style={{ flex: 1, minWidth: 0 }}
+                                        style={{ flex: grow, minWidth: 0 }}
                                     >
                                         <Text size="sm" truncate ta="center">
                                             {row.text}
@@ -587,7 +586,47 @@ export function FilterWidgetCard({
                 <Text size="sm" c="dimmed" px="xs">
                     This filter widget is misconfigured.
                 </Text>
-            )}
+            );
+
+    if (toolbar) {
+        return (
+            <Group className="board-toolbar-item board-toolbar-filter" gap={4} wrap="nowrap">
+                {body}
+                {isConfiguring && (
+                    <ToolbarItemControls
+                        itemId={widgetId}
+                        color={color}
+                        onEdit={onEdit}
+                        onUnpin={onUnpin}
+                        onRemove={onRemove}
+                    />
+                )}
+                {modal}
+            </Group>
+        );
+    }
+
+    return (
+        <WidgetShell
+            layout={layout}
+            fillHeight
+            flat={flat}
+            isConfiguring={isConfiguring}
+            color={color}
+            itemId={widgetId}
+            onRemove={onRemove}
+            onEdit={onEdit}
+            title="Filters"
+            compactHeader
+            padding={0}
+            bodyProps={{ h: "100%" }}
+            headerActions={
+                isConfiguring &&
+                onPin && <PinActionIcon itemId={widgetId} color={color} onPin={onPin} />
+            }
+            after={modal}
+        >
+            {body}
         </WidgetShell>
     );
 }

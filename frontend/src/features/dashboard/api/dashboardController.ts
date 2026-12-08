@@ -20,8 +20,11 @@ import {
     SetTextWidgetContentDto,
     UpdateDashboardDto,
     UpdateDashboardEntriesItemDto,
+    UpdateDashboardItemAppearanceDto,
     UpdateDashboardItemDto,
     UpdateDashboardLayoutDto,
+    LayoutVariant,
+    SetDashboardItemVisibilityDto,
 } from "../types/DashboardDto";
 
 export const dashboardController = {
@@ -62,23 +65,26 @@ export const dashboardController = {
 
     createAndPlaceWidget: async (
         dashboardId: string,
-        dto: CreateAndPlaceWidgetDto
+        dto: CreateAndPlaceWidgetDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items`, dto, { params: { onlyIn } });
     },
 
     addQuickAddItem: async (
         dashboardId: string,
-        dto: AddDashboardQuickAddItemDto
+        dto: AddDashboardQuickAddItemDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/quick-add`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items/quick-add`, dto, { params: { onlyIn } });
     },
 
     addFilterItem: async (
         dashboardId: string,
-        dto: SaveFilterItemDto
+        dto: SaveFilterItemDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/filter`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items/filter`, dto, { params: { onlyIn } });
     },
 
     getDashboardViews: async (
@@ -118,35 +124,40 @@ export const dashboardController = {
 
     createAndPlaceEntriesWidget: async (
         dashboardId: string,
-        dto: CreateAndPlaceEntriesWidgetDto
+        dto: CreateAndPlaceEntriesWidgetDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/entries`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items/entries`, dto, { params: { onlyIn } });
     },
 
     addHeaderItem: async (
         dashboardId: string,
-        dto: AddDashboardHeaderItemDto
+        dto: AddDashboardHeaderItemDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/header`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items/header`, dto, { params: { onlyIn } });
     },
 
     addDividerItem: async (
-        dashboardId: string
+        dashboardId: string,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/divider`);
+        return await api.post(`/dashboard/${dashboardId}/items/divider`, undefined, { params: { onlyIn } });
     },
 
     addNoteItem: async (
         dashboardId: string,
-        dto: AddDashboardNoteItemDto
+        dto: AddDashboardNoteItemDto,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/note`, dto);
+        return await api.post(`/dashboard/${dashboardId}/items/note`, dto, { params: { onlyIn } });
     },
 
     addTabsContainerItem: async (
-        dashboardId: string
+        dashboardId: string,
+        onlyIn?: LayoutVariant,
     ): Promise<ApiResponse<DashboardItemDto>> => {
-        return await api.post(`/dashboard/${dashboardId}/items/tabs-container`);
+        return await api.post(`/dashboard/${dashboardId}/items/tabs-container`, undefined, { params: { onlyIn } });
     },
 
     groupItems: async (
@@ -208,6 +219,22 @@ export const dashboardController = {
         dto: SetTextWidgetContentDto
     ): Promise<ApiResponse<DashboardItemDto>> => {
         return await api.put(`/dashboard/${dashboardId}/items/${itemId}/text`, dto);
+    },
+
+    setItemVisibility: async (
+        dashboardId: string,
+        itemId: string,
+        dto: SetDashboardItemVisibilityDto,
+    ): Promise<ApiResponse<DashboardWidgetDto[]>> => {
+        return await api.put(`/dashboard/${dashboardId}/items/${itemId}/visibility`, dto);
+    },
+
+    updateItemAppearance: async (
+        dashboardId: string,
+        itemId: string,
+        dto: UpdateDashboardItemAppearanceDto
+    ): Promise<ApiResponse<DashboardWidgetDto[]>> => {
+        return await api.put(`/dashboard/${dashboardId}/items/${itemId}/appearance`, dto);
     },
 
     removeDashboardItem: async (

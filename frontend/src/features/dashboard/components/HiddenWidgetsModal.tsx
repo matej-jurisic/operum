@@ -1,54 +1,44 @@
 import { Button, Group, Modal, Stack, Text, ThemeIcon } from "@mantine/core";
-import { TbChartHistogram, TbTable } from "react-icons/tb";
+import { createElement, useState } from "react";
 import {
-    DashboardItemDisplayMode,
     DashboardWidgetDto,
-    WidgetTypes,
+    LayoutVariant,
 } from "../types/DashboardDto";
+import { layoutName, notOnLayout } from "./dashboardGridLayout";
+import { widgetIcon, widgetLabel } from "./widgetLabel";
 
 interface Props {
     widgets: DashboardWidgetDto[];
+    variant: LayoutVariant;
     color: string;
-    /** Opens the widget's normal edit dialog, the one place its display mode is changed
-        back. */
-    onEdit: (itemId: string) => void;
+    onShow: (itemId: string) => Promise<void>;
     onClose: () => void;
 }
 
-const isHidden = (mode: DashboardItemDisplayMode) =>
-    mode === DashboardItemDisplayMode.Hidden;
+export function HiddenWidgetsModal({ widgets, variant, color, onShow, onClose }: Props) {
+    const [showingId, setShowingId] = useState<string>();
+    const hidden = notOnLayout(widgets, variant);
 
-function widgetName(widget: DashboardWidgetDto): string {
-    if (widget.type === WidgetTypes.Analytic)
-        return widget.analytic?.name || "Untitled chart";
-    if (widget.type === WidgetTypes.Entries)
-        return widget.entriesWidget?.trackerName ?? "Entries";
-    return "Widget";
-}
-
-function hiddenWhere(widget: DashboardWidgetDto): string {
-    const onDesktop = isHidden(widget.layout.displayMode);
-    const onMobile = isHidden(widget.mobileLayout.displayMode);
-    if (onDesktop && onMobile) return "Hidden on desktop and mobile";
-    if (onDesktop) return "Hidden on desktop";
-    return "Hidden on mobile";
-}
-
-/** Hidden widgets are dropped from the grid entirely (see DashboardGrid), so this is the
- *  only way back to them. */
-export function HiddenWidgetsModal({ widgets, color, onEdit, onClose }: Props) {
-    const hidden = widgets.filter(
-        (w) =>
-            (w.type === WidgetTypes.Analytic || w.type === WidgetTypes.Entries) &&
-            (isHidden(w.layout.displayMode) ||
-                isHidden(w.mobileLayout.displayMode)),
-    );
+    const show = async (itemId: string) => {
+        setShowingId(itemId);
+        try {
+            await onShow(itemId);
+        } finally {
+            setShowingId(undefined);
+        }
+    };
 
     return (
-        <Modal opened onClose={onClose} title="Hidden widgets" size="md" centered>
+        <Modal
+            opened
+            onClose={onClose}
+            title={`Not on the ${layoutName(variant)} layout`}
+            size="md"
+            centered
+        >
             {hidden.length === 0 ? (
                 <Text size="sm" c="dimmed">
-                    No widgets are hidden.
+                    Every widget is on this layout.
                 </Text>
             ) : (
                 <Stack gap="xs">
@@ -61,32 +51,21 @@ export function HiddenWidgetsModal({ widgets, color, onEdit, onClose }: Props) {
                         >
                             <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
                                 <ThemeIcon variant="light" color={color} radius="md">
-                                    {widget.type === WidgetTypes.Entries ? (
-                                        <TbTable size={16} />
-                                    ) : (
-                                        <TbChartHistogram size={16} />
-                                    )}
+                                    {createElement(widgetIcon(widget), { size: 16 })}
                                 </ThemeIcon>
-                                <Stack gap={0} style={{ minWidth: 0 }}>
-                                    <Text size="sm" fw={500} lineClamp={1}>
-                                        {widgetName(widget)}
-                                    </Text>
-                                    <Text size="xs" c="dimmed">
-                                        {hiddenWhere(widget)}
-                                    </Text>
-                                </Stack>
+                                <Text size="sm" fw={500} lineClamp={1}>
+                                    {widgetLabel(widget)}
+                                </Text>
                             </Group>
                             <Button
                                 size="xs"
                                 variant="light"
                                 color={color}
                                 style={{ flexShrink: 0 }}
-                                onClick={() => {
-                                    onEdit(widget.id);
-                                    onClose();
-                                }}
+                                loading={showingId === widget.id}
+                                onClick={() => show(widget.id)}
                             >
-                                Edit
+                                Add here
                             </Button>
                         </Group>
                     ))}

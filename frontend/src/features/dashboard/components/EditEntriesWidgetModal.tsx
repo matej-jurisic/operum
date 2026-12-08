@@ -1,4 +1,4 @@
-import { Button, Group, Modal, MultiSelect, Stack, TextInput } from "@mantine/core";
+import { Button, Group, Modal, MultiSelect, Stack, Switch, TextInput } from "@mantine/core";
 import { useEffect, useMemo, useState } from "react";
 import { fieldsController } from "../../fields/api/fieldsController";
 import { FieldDto } from "../../fields/types/FieldDto";
@@ -7,6 +7,8 @@ import { ViewDto } from "../../views/types/ViewDto";
 import { useDashboard } from "../context/DashboardContext";
 import {
     DashboardItemDisplayMode,
+    DashboardItemSurface,
+    LayoutVariant,
     parseFilterWidgetConfig,
     UpdateDashboardEntriesItemDto,
     WidgetTypes,
@@ -41,7 +43,7 @@ function parseEntriesConfig(config: string | undefined): EntriesWidgetConfig | n
 
 /** The tracker is fixed at add time; filtering comes only from linked View Selector widgets. */
 export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props) {
-    const { widgets, syncFilterFollows } = useDashboard();
+    const { widgets, syncFilterFollows, updateAppearance } = useDashboard();
     const widget = widgets.find((w) => w.id === itemId);
     const config = widget?.type === WidgetTypes.Entries ? parseEntriesConfig(widget.config) : null;
     const filterCandidates = useMemo(() => filterCandidatesFor(widgets), [widgets]);
@@ -53,12 +55,15 @@ export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props
     );
     const [views, setViews] = useState<ViewDto[]>([]);
     const [viewId, setViewId] = useState<string | null>(config?.viewId ?? null);
-    const [displayMode, setDisplayMode] = useState(
-        widget?.layout.displayMode ?? DashboardItemDisplayMode.Full,
-    );
-    const [mobileDisplayMode, setMobileDisplayMode] = useState(
-        widget?.mobileLayout.displayMode ?? DashboardItemDisplayMode.Full,
-    );
+    const [modes, setModes] = useState<Record<LayoutVariant, DashboardItemDisplayMode>>({
+        desktop: widget?.layout.displayMode ?? DashboardItemDisplayMode.Full,
+        tablet: widget?.tabletLayout.displayMode ?? DashboardItemDisplayMode.Full,
+        mobile: widget?.mobileLayout.displayMode ?? DashboardItemDisplayMode.Full,
+    });
+    const initialAutoHeight = widget?.autoHeight ?? false;
+    const [autoHeight, setAutoHeight] = useState(initialAutoHeight);
+    const initialSurface = widget?.surface ?? DashboardItemSurface.Panel;
+    const [surface, setSurface] = useState(initialSurface);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const trackerId =
@@ -108,9 +113,12 @@ export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props
                 name: name.trim(),
                 columnFieldIds: columnFieldIds.length ? columnFieldIds : undefined,
                 viewId,
-                displayMode,
-                mobileDisplayMode,
+                displayMode: modes.desktop,
+                tabletDisplayMode: modes.tablet,
+                mobileDisplayMode: modes.mobile,
             });
+            if (surface !== initialSurface || autoHeight !== initialAutoHeight)
+                await updateAppearance(itemId, { surface, autoHeight });
         } finally {
             setIsSubmitting(false);
         }
@@ -156,10 +164,18 @@ export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props
                     />
 
                     <WidgetDisplayModeFields
-                        displayMode={displayMode}
-                        mobileDisplayMode={mobileDisplayMode}
-                        onDisplayModeChange={setDisplayMode}
-                        onMobileDisplayModeChange={setMobileDisplayMode}
+                        modes={modes}
+                        onModeChange={(variant, mode) =>
+                            setModes((current) => ({ ...current, [variant]: mode }))
+                        }
+                        surface={surface}
+                        onSurfaceChange={setSurface}
+                    />
+
+                    <Switch
+                        label="Fit height to rows"
+                        checked={autoHeight}
+                        onChange={(event) => setAutoHeight(event.currentTarget.checked)}
                     />
 
                     <Group justify="flex-end" mt="sm">

@@ -16,6 +16,7 @@ import { FiCheck, FiPlus, FiZap } from "react-icons/fi";
 import {
     TbDeviceDesktop,
     TbDeviceMobile,
+    TbDeviceTablet,
     TbEyeOff,
     TbLayoutDashboard,
     TbLayoutGrid,
@@ -29,6 +30,7 @@ import navigationStore from "../../../shared/stores/NavigationStore";
 import { dashboardController } from "../api/dashboardController";
 import BoardActions from "../components/BoardActions";
 import BoardFormModal from "../components/BoardFormModal";
+import { BoardToolbar } from "../components/BoardToolbar";
 import { DashboardGrid } from "../components/DashboardGrid";
 import { EditEntriesWidgetModal } from "../components/EditEntriesWidgetModal";
 import { EditGroupModal } from "../components/EditGroupModal";
@@ -36,17 +38,33 @@ import { EditTextWidgetModal } from "../components/EditTextWidgetModal";
 import { EditFilterModal } from "../components/EditFilterModal";
 import { EditWidgetModal } from "../components/EditWidgetModal";
 import { HiddenWidgetsModal } from "../components/HiddenWidgetsModal";
+import { RemoveWidgetModal } from "../components/RemoveWidgetModal";
+import { isShownOn, notOnLayout } from "../components/dashboardGridLayout";
 import { WidgetLibraryModal } from "../../widgets/components/WidgetLibraryModal";
 import { DashboardProvider, useDashboard } from "../context/DashboardContext";
 import {
     DashboardDto,
-    DashboardItemDisplayMode,
+    DashboardWidth,
+    LayoutVariant,
+    LayoutVariants,
     parseTabsContainerConfig,
     parseTextWidgetConfig,
     WidgetTypes,
 } from "../types/DashboardDto";
 
 const LAST_BOARD_KEY = "operum.lastBoardId";
+
+const MAX_WIDTH: Record<DashboardWidth, number | undefined> = {
+    [DashboardWidth.Full]: undefined,
+    [DashboardWidth.Wide]: 1600,
+    [DashboardWidth.Narrow]: 1200,
+};
+
+const PREVIEW_OPTIONS = [
+    { value: LayoutVariants.Desktop, label: "Arrange desktop layout", icon: TbDeviceDesktop },
+    { value: LayoutVariants.Tablet, label: "Arrange tablet layout", icon: TbDeviceTablet },
+    { value: LayoutVariants.Mobile, label: "Arrange mobile layout", icon: TbDeviceMobile },
+];
 
 interface ContentProps {
     activeBoard: DashboardDto;
@@ -69,31 +87,64 @@ function DashboardContent({
         updateFilterItem,
         setTextContent,
         saveTabsContainer,
+        updateAppearance,
         removeItem,
         saveLayout,
+        activeVariant,
+        setActiveVariant,
+        setVisibility,
     } = useDashboard();
     const theme = useMantineTheme();
     const [isConfiguring, setIsConfiguring] = useState(false);
-    // Arranges the mobile layout inside a phone-width frame while the viewport stays wide.
-    // Cleared whenever arrange mode ends so the next session opens on the desktop board.
-    const [previewMobile, setPreviewMobile] = useState(false);
+    // Arranges another layout inside a device-width frame while the viewport stays wide.
+    // Cleared whenever arrange mode ends so the next session opens on the real layout.
+    const [preview, setPreview] = useState<LayoutVariant | null>(null);
     const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
     const [isHiddenOpen, setIsHiddenOpen] = useState(false);
     const [editingItemId, setEditingItemId] = useState<string>();
     const editingWidget = widgets.find((w) => w.id === editingItemId);
+    const [removingItemId, setRemovingItemId] = useState<string>();
+    const removingWidget = widgets.find((w) => w.id === removingItemId);
 
-    // Widgets set to Hidden on a grid are dropped from it, so this count is the only cue
-    // that they still exist. Only Analytic/Entries widgets carry a display mode.
-    const hiddenCount = widgets.filter(
-        (w) =>
-            w.layout.displayMode === DashboardItemDisplayMode.Hidden ||
-            w.mobileLayout.displayMode === DashboardItemDisplayMode.Hidden,
-    ).length;
+    // Widgets not on this layout are dropped from its grid, so this count is the only cue
+    // that they still exist.
+    const hiddenCount = notOnLayout(widgets, activeVariant).length;
+    const toolbarWidgets = widgets.filter((w) => isShownOn(w, activeVariant));
+
+    // A group has no placement of its own; removing it just ungroups its widgets.
+    const requestRemove = useCallback(
+        (id: string) => {
+            const widget = widgets.find((w) => w.id === id);
+            if (widget?.type === WidgetTypes.Container) removeItem(id);
+            else setRemovingItemId(id);
+        },
+        [widgets, removeItem],
+    );
+    const removeFromLayout = useCallback(
+        (id: string) => setVisibility(id, activeVariant, false),
+        [setVisibility, activeVariant],
+    );
+    const showOnLayout = useCallback(
+        (id: string) => setVisibility(id, activeVariant, true),
+        [setVisibility, activeVariant],
+    );
+    const setAutoHeight = useCallback(
+        (id: string, autoHeight: boolean) => updateAppearance(id, { autoHeight }),
+        [updateAppearance],
+    );
 
     // Stable, because the edit dialog loads the widget it was opened on in an effect keyed
     // on this: an identity that changed with every render of the board would send it back
     // for the same widget each time one did.
     const closeEditing = useCallback(() => setEditingItemId(undefined), []);
+    const pinItem = useCallback(
+        (id: string) => updateAppearance(id, { pinned: true }),
+        [updateAppearance],
+    );
+    const unpinItem = useCallback(
+        (id: string) => updateAppearance(id, { pinned: false }),
+        [updateAppearance],
+    );
 
     const isMobile = useMediaQuery("(max-width: 48em)");
     // Only offered above the narrow breakpoint (900px), where "Desktop" actually shows the
@@ -105,7 +156,7 @@ function DashboardContent({
     }, [refreshWidgets]);
 
     useEffect(() => {
-        if (!isConfiguring) setPreviewMobile(false);
+        if (!isConfiguring) setPreview(null);
     }, [isConfiguring]);
 
     const color =
@@ -114,7 +165,15 @@ function DashboardContent({
             : theme.primaryColor;
 
     return (
-        <Stack h="100%" gap="md" pb="md">
+        // Min height, not height: the toolbar can only stick while its parent is still on screen.
+        <Stack
+            mih="100%"
+            gap="md"
+            pb="md"
+            w="100%"
+            maw={MAX_WIDTH[activeBoard.width ?? DashboardWidth.Full]}
+            mx="auto"
+        >
             <Group
                 w="100%"
                 gap="xs"
@@ -141,7 +200,7 @@ function DashboardContent({
                 </Group>
 
                 <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-                    {hiddenCount > 0 && (
+                    {isConfiguring && hiddenCount > 0 && (
                         <Button
                             size="sm"
                             radius="xl"
@@ -174,32 +233,19 @@ function DashboardContent({
                             size="sm"
                             radius="xl"
                             color={color}
-                            value={previewMobile ? "mobile" : "desktop"}
-                            onChange={(v) => setPreviewMobile(v === "mobile")}
-                            data={[
-                                {
-                                    value: "desktop",
-                                    label: (
-                                        <span
-                                            aria-label="Arrange desktop layout"
-                                            style={{ display: "flex" }}
-                                        >
-                                            <TbDeviceDesktop size={16} />
-                                        </span>
-                                    ),
-                                },
-                                {
-                                    value: "mobile",
-                                    label: (
-                                        <span
-                                            aria-label="Arrange mobile layout"
-                                            style={{ display: "flex" }}
-                                        >
-                                            <TbDeviceMobile size={16} />
-                                        </span>
-                                    ),
-                                },
-                            ]}
+                            value={preview ?? activeVariant}
+                            onChange={(v) => setPreview(v as LayoutVariant)}
+                            data={PREVIEW_OPTIONS.map((option) => ({
+                                value: option.value,
+                                label: (
+                                    <span
+                                        aria-label={option.label}
+                                        style={{ display: "flex" }}
+                                    >
+                                        {createElement(option.icon, { size: 16 })}
+                                    </span>
+                                ),
+                            }))}
                             style={{ flexShrink: 0 }}
                         />
                     )}
@@ -231,6 +277,18 @@ function DashboardContent({
                 </Group>
             </Group>
 
+            {!isLoading && (
+                <BoardToolbar
+                    widgets={toolbarWidgets}
+                    color={color}
+                    isConfiguring={isConfiguring}
+                    onEdit={setEditingItemId}
+                    onRemove={requestRemove}
+                    onUnpin={unpinItem}
+                    onFilterSetValues={setFilterValues}
+                />
+            )}
+
             {/* Global request loader already covers the wait while (re)loading. */}
             {isLoading ? null : widgets.length === 0 ? (
                 <Stack align="center" gap="md" py={80}>
@@ -258,12 +316,15 @@ function DashboardContent({
                     widgets={widgets}
                     color={color}
                     isConfiguring={isConfiguring}
-                    previewMobile={previewMobile}
+                    freeLayout={activeBoard.freeLayout ?? false}
+                    preview={preview}
+                    onVariantChange={setActiveVariant}
                     onLayoutSave={saveLayout}
-                    onRemove={removeItem}
+                    onRemove={requestRemove}
                     onEdit={setEditingItemId}
                     onFilterSetValues={setFilterValues}
                     onSaveTabsContainer={saveTabsContainer}
+                    onPin={pinItem}
                 />
             )}
 
@@ -286,6 +347,8 @@ function DashboardContent({
                     color={color}
                     onClose={closeEditing}
                     onSave={setTextContent}
+                    initialAutoHeight={editingWidget.autoHeight}
+                    onAutoHeightChange={setAutoHeight}
                 />
             )}
 
@@ -360,9 +423,20 @@ function DashboardContent({
             {isHiddenOpen && (
                 <HiddenWidgetsModal
                     widgets={widgets}
+                    variant={activeVariant}
                     color={color}
-                    onEdit={setEditingItemId}
+                    onShow={showOnLayout}
                     onClose={() => setIsHiddenOpen(false)}
+                />
+            )}
+
+            {removingWidget && (
+                <RemoveWidgetModal
+                    widget={removingWidget}
+                    variant={activeVariant}
+                    onRemoveFromLayout={removeFromLayout}
+                    onDelete={removeItem}
+                    onClose={() => setRemovingItemId(undefined)}
                 />
             )}
 
@@ -395,6 +469,16 @@ const DashboardPage = observer(function DashboardPage() {
 
     const activeBoard = boards.find((b) => b.id === dashboardId);
     useDocumentTitle(activeBoard?.name ?? "Dashboard");
+
+    // The document is the scroller, so the gutter goes on <html> for as long as a board is open.
+    useEffect(() => {
+        const root = document.documentElement;
+        const previous = root.style.scrollbarGutter;
+        root.style.scrollbarGutter = "stable";
+        return () => {
+            root.style.scrollbarGutter = previous;
+        };
+    }, []);
 
     // Resolve a bare /dashboard to the last board that was opened
     useEffect(() => {
@@ -432,10 +516,16 @@ const DashboardPage = observer(function DashboardPage() {
         name: string;
         color?: string;
         icon?: string;
+        freeLayout?: boolean;
+        width?: DashboardWidth;
     }) => {
         if (!activeBoard) return;
         try {
-            await dashboardController.updateDashboard(activeBoard.id, values);
+            await dashboardController.updateDashboard(activeBoard.id, {
+                ...values,
+                freeLayout: values.freeLayout ?? activeBoard.freeLayout,
+                width: values.width ?? activeBoard.width,
+            });
             setIsEditOpen(false);
             await navigationStore.refreshDashboards();
         } catch {

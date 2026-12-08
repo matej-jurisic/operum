@@ -1,6 +1,7 @@
 import {
   Button,
   Center,
+  Group,
   Indicator,
   Stack,
   Text,
@@ -14,6 +15,8 @@ import {
 } from "../../analytics/components/cardSizing";
 import { WidgetShell } from "../../analytics/components/WidgetShell";
 import { resolveTrackerIcon } from "../../../shared/constants/TrackerIcons";
+import { PinActionIcon } from "./PinActionIcon";
+import { ToolbarItemControls } from "./ToolbarItemControls";
 import QuickAddEntryDialog from "../../entries/components/QuickAddEntryDialog";
 import { trackersController } from "../../trackers/api/trackersController";
 import { TrackerDto } from "../../trackers/types/TrackerDto";
@@ -37,6 +40,10 @@ interface Props {
   isConfiguring: boolean;
   flat?: boolean;
   onRemove?: (itemId: string) => void;
+  onPin?: (itemId: string) => void;
+  /** Renders as a button in the board toolbar instead of a grid tile. */
+  toolbar?: boolean;
+  onUnpin?: (itemId: string) => void;
 }
 
 /** The dialog's fields are only fetched once the button is actually pressed. */
@@ -49,6 +56,9 @@ export function QuickAddWidgetCard({
   isConfiguring,
   flat,
   onRemove,
+  onPin,
+  toolbar,
+  onUnpin,
 }: Props) {
   const layout = useCardLayout(true);
   const buttonBox = useSyncedElementSize<HTMLDivElement>(true);
@@ -79,6 +89,44 @@ export function QuickAddWidgetCard({
   // blending into it. Arranging still gets the normal outline, matching every other widget.
   const flatRead = flat && !isConfiguring;
 
+  const dialog = dialogTracker && (
+    <QuickAddEntryDialog
+      tracker={dialogTracker}
+      onClose={() => setDialogTracker(undefined)}
+      onCreated={refreshWidgets}
+    />
+  );
+
+  if (toolbar) {
+    return (
+      <Group className="board-toolbar-item" gap={4} wrap="nowrap">
+        <Button
+          color={trackerColor}
+          variant="light"
+          radius="md"
+          size="sm"
+          disabled={isConfiguring || !tracker}
+          leftSection={
+            tracker && createElement(resolveTrackerIcon(tracker.icon), { size: 16 })
+          }
+          rightSection={<TbPlus size={14} />}
+          onClick={handleOpen}
+        >
+          {tracker?.name ?? "Quick add"}
+        </Button>
+        {isConfiguring && (
+          <ToolbarItemControls
+            itemId={widgetId}
+            color={trackerColor}
+            onUnpin={onUnpin}
+            onRemove={onRemove}
+          />
+        )}
+        {dialog}
+      </Group>
+    );
+  }
+
   return (
     <WidgetShell
       layout={layout}
@@ -97,15 +145,13 @@ export function QuickAddWidgetCard({
         h: "100%",
         style: { position: "relative" },
       }}
-      after={
-        dialogTracker && (
-          <QuickAddEntryDialog
-            tracker={dialogTracker}
-            onClose={() => setDialogTracker(undefined)}
-            onCreated={refreshWidgets}
-          />
+      headerActions={
+        isConfiguring &&
+        onPin && (
+          <PinActionIcon itemId={widgetId} color={trackerColor} onPin={onPin} />
         )
       }
+      after={dialog}
     >
       <Center
         ref={buttonBox.ref}

@@ -21,7 +21,9 @@ import { dashboardController } from "../api/dashboardController";
 import { useDashboard } from "../context/DashboardContext";
 import {
   DashboardItemDisplayMode,
+  DashboardItemSurface,
   DashboardItemSourceDto,
+  LayoutVariant,
   GoalConditionalTargetDto,
   parseFilterWidgetConfig,
   UpdateDashboardItemDto,
@@ -72,16 +74,21 @@ const GOAL_COUNTING_CODES = [
 
 /** The chart drawn is the definition it was added with; changing it means adding a new widget. */
 export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
-  const { dashboardId, widgets, syncFilterFollows } = useDashboard();
+  const { dashboardId, widgets, syncFilterFollows, updateAppearance } =
+    useDashboard();
+  const initialSurface =
+    widgets.find((w) => w.id === itemId)?.surface ?? DashboardItemSurface.Panel;
+  const [surface, setSurface] = useState(initialSurface);
   const filterCandidates = useMemo(() => filterCandidatesFor(widgets), [widgets]);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
   const [name, setName] = useState("");
   const [nameFallback, setNameFallback] = useState("");
   const [code, setCode] = useState("");
-  const [displayMode, setDisplayMode] = useState(DashboardItemDisplayMode.Full);
-  const [mobileDisplayMode, setMobileDisplayMode] = useState(
-    DashboardItemDisplayMode.Full,
-  );
+  const [modes, setModes] = useState<Record<LayoutVariant, DashboardItemDisplayMode>>({
+    desktop: DashboardItemDisplayMode.Full,
+    tablet: DashboardItemDisplayMode.Full,
+    mobile: DashboardItemDisplayMode.Full,
+  });
   const [isLineChart, setIsLineChart] = useState(false);
   const [isBarChart, setIsBarChart] = useState(false);
   const [isCalendar, setIsCalendar] = useState(false);
@@ -199,8 +206,11 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
       setName(item.rawName ?? "");
       setNameFallback(item.name);
       setCode(item.code);
-      setDisplayMode(item.layout.displayMode);
-      setMobileDisplayMode(item.mobileLayout.displayMode);
+      setModes({
+        desktop: item.layout.displayMode,
+        tablet: item.tabletLayout.displayMode,
+        mobile: item.mobileLayout.displayMode,
+      });
       setIsLineChart(item.resultType === AnalyticResultTypeEnum.LineChart);
       setIsBarChart(item.resultType === AnalyticResultTypeEnum.BarChart);
       setIsCalendar(item.resultType === AnalyticResultTypeEnum.Calendar);
@@ -245,8 +255,9 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
       // Sends every source every time: a cleared name/view must arrive as cleared, not missing.
       await onSave(itemId, {
         name: name.trim(),
-        displayMode,
-        mobileDisplayMode,
+        displayMode: modes.desktop,
+        tabletDisplayMode: modes.tablet,
+        mobileDisplayMode: modes.mobile,
         yAxisFromZero,
         matchedValuesOnly,
         goalTarget: isGoal ? goalTarget.trim() : undefined,
@@ -261,6 +272,7 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
           viewId: row.viewId,
         })),
       });
+      if (surface !== initialSurface) await updateAppearance(itemId, { surface });
     } finally {
       setIsSubmitting(false);
     }
@@ -437,10 +449,12 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
           )}
 
           <WidgetDisplayModeFields
-            displayMode={displayMode}
-            mobileDisplayMode={mobileDisplayMode}
-            onDisplayModeChange={setDisplayMode}
-            onMobileDisplayModeChange={setMobileDisplayMode}
+            modes={modes}
+            onModeChange={(variant, mode) =>
+              setModes((current) => ({ ...current, [variant]: mode }))
+            }
+            surface={surface}
+            onSurfaceChange={setSurface}
           />
 
           <Group justify="flex-end" mt="sm">

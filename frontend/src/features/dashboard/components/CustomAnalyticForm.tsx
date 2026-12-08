@@ -56,6 +56,7 @@ import {
     filterCandidatesFor,
     followLinksComplete,
 } from "./filterLinkUtils";
+import { sameModeEverywhere } from "./dashboardGridLayout";
 import { WidgetDisplayModeFields } from "./WidgetDisplayModeFields";
 import { SourceViewSelect } from "./SourceViewSelect";
 import { YAxisScaleOption } from "./YAxisScaleOption";
@@ -113,7 +114,7 @@ const makeEmptyRow = (): TrackerRow => ({
 });
 
 export function CustomAnalyticForm({ onBack, onAdd, presetResultType }: Props) {
-    const { widgets } = useDashboard();
+    const { widgets, activeVariant } = useDashboard();
     const filterCandidates = useMemo(() => filterCandidatesFor(widgets), [widgets]);
     const [trackers, setTrackers] = useState<TrackerDto[]>([]);
     const [config, setConfig] = useState<AnalyticConfigDto>();
@@ -138,9 +139,6 @@ export function CustomAnalyticForm({ onBack, onAdd, presetResultType }: Props) {
     const [showTrend, setShowTrend] = useState(true);
     const [colorOverride, setColorOverride] = useState<string | null>(null);
     const [displayMode, setDisplayMode] = useState(DashboardItemDisplayMode.Full);
-    const [mobileDisplayMode, setMobileDisplayMode] = useState(
-        DashboardItemDisplayMode.Full,
-    );
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
@@ -386,8 +384,7 @@ export function CustomAnalyticForm({ onBack, onAdd, presetResultType }: Props) {
                     isCalendar && calendarStartMonth ? calendarStartMonth : undefined,
                 color: !isCombined && colorOverride ? colorOverride : undefined,
                 showTrend: canShowTrend ? showTrend : undefined,
-                displayMode,
-                mobileDisplayMode,
+                ...sameModeEverywhere(displayMode),
                 sources: rows.map((row) => ({
                     trackerId: row.trackerId!,
                     analyticFields: Object.entries(row.fieldMappings)
@@ -646,10 +643,13 @@ export function CustomAnalyticForm({ onBack, onAdd, presetResultType }: Props) {
             )}
 
             <WidgetDisplayModeFields
-                displayMode={displayMode}
-                mobileDisplayMode={mobileDisplayMode}
-                onDisplayModeChange={setDisplayMode}
-                onMobileDisplayModeChange={setMobileDisplayMode}
+                onlyVariant={activeVariant}
+                modes={{
+                    desktop: displayMode,
+                    tablet: displayMode,
+                    mobile: displayMode,
+                }}
+                onModeChange={(_, mode) => setDisplayMode(mode)}
             />
 
             <Group justify="flex-end" mt="sm">

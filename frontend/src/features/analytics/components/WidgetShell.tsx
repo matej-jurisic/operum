@@ -1,7 +1,15 @@
-import { Paper, PaperProps, Stack, StackProps } from "@mantine/core";
-import { ReactNode } from "react";
+import {
+    getThemeColor,
+    Paper,
+    PaperProps,
+    Stack,
+    StackProps,
+    useMantineTheme,
+} from "@mantine/core";
+import { CSSProperties, ReactNode, useContext } from "react";
 import { AnalyticCardHeader } from "./AnalyticCardHeader";
 import { CardLayout, cardBodyProps, cardShellProps } from "./cardSizing";
+import { WidgetSurfaceContext } from "./widgetSurface";
 import "./WidgetShell.css";
 
 interface Props {
@@ -53,18 +61,26 @@ export function WidgetShell({
     children,
     after,
 }: Props) {
+    const theme = useMantineTheme();
+    const surface = useContext(WidgetSurfaceContext);
     const readMode = !!fillHeight && !isConfiguring;
     // A data widget keeps a lifted panel in read mode (drawn by WidgetShell.css via
     // data-read-mode); an accent sheds its surface entirely, and so does a widget nested in
-    // a container, whose own traced shape is the surface instead.
-    const noSurface = readMode && (accent || flat);
-    const softPanel = readMode && !accent && !flat;
+    // a container, whose own traced shape is the surface instead. Emphasized still tints
+    // inside a container.
+    const emphasized = readMode && !accent && surface === "emphasized";
+    const noSurface =
+        readMode && !emphasized && (accent || flat || surface === "bare");
+    const softPanel = readMode && !noSurface && !emphasized;
+    const tint = emphasized ? getThemeColor(color, theme) : undefined;
+    const shellProps = cardShellProps(fillHeight);
 
     return (
         <Paper
             ref={layout.ref}
             className="widget-shell"
             data-read-mode={softPanel || undefined}
+            data-emphasized={emphasized || undefined}
             withBorder={!readMode}
             bg={
                 noSurface
@@ -73,10 +89,15 @@ export function WidgetShell({
                       ? "var(--widget-surface)"
                       : undefined
             }
+            {...shellProps}
+            style={
+                tint
+                    ? ({ ...shellProps.style, "--widget-tint": tint } as CSSProperties)
+                    : shellProps.style
+            }
             p={padding ?? layout.padding}
             radius="md"
             w="100%"
-            {...cardShellProps(fillHeight)}
         >
             <Stack gap="xs" {...cardBodyProps(fillHeight)} {...bodyProps}>
                 {title !== undefined && (

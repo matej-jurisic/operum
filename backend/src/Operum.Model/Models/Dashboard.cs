@@ -1,3 +1,4 @@
+using Operum.Model.Enums;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -10,6 +11,11 @@ namespace Operum.Model.Models
         public string Name { get; set; } = string.Empty;
         public string? Color { get; set; }
         public string? Icon { get; set; }
+
+        // Widgets stay where they are dropped instead of floating up to close gaps.
+        public bool FreeLayout { get; set; }
+
+        public DashboardWidth Width { get; set; }
 
         /// Position in the user's dashboard list / sidebar. Lower comes first.
         public int Order { get; set; }

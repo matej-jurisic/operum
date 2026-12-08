@@ -1,14 +1,21 @@
+import { memo, useMemo } from "react";
 import { TbChartHistogram, TbTable } from "react-icons/tb";
 import { AnalyticCard } from "../../analytics/components/AnalyticCard";
 import {
+    WidgetSurface,
+    WidgetSurfaceContext,
+} from "../../analytics/components/widgetSurface";
+import {
     DashboardItemDisplayMode,
+    DashboardItemSurface,
     DashboardWidgetDto,
     LayoutVariant,
-    LayoutVariants,
-    QuickAddWidgetConfig,
+    parseQuickAddConfig,
     parseTextWidgetConfig,
     WidgetTypes,
 } from "../types/DashboardDto";
+import { AutoHeightContext } from "./autoHeight";
+import { placementOf } from "./dashboardGridLayout";
 import { DividerWidgetCard } from "./DividerWidgetCard";
 import { EntriesWidgetCard } from "./EntriesWidgetCard";
 import { ExpandableWidgetCard } from "./ExpandableWidgetCard";
@@ -20,8 +27,7 @@ import { UnknownWidgetCard } from "./UnknownWidgetCard";
 
 interface Props {
     widget: DashboardWidgetDto;
-    /** Decides whether an Analytic/Entries widget reads its display mode from layout or
-        mobileLayout: the two are set (and can differ) independently. */
+    /** Which layout's display mode an Analytic/Entries widget reads. */
     variant: LayoutVariant;
     color: string | undefined;
     isConfiguring: boolean;
@@ -33,6 +39,8 @@ interface Props {
         uses this. */
     onEdit?: (itemId: string) => void;
     onEntryClick?: (entryId: string) => void;
+    onPin?: (itemId: string) => void;
+    onContentHeight?: (itemId: string, px: number) => void;
     onFilterSetValues?: (
         itemId: string,
         values: Record<string, string | null>,
@@ -44,23 +52,38 @@ interface Props {
 const displayModeHere = (
     widget: DashboardWidgetDto,
     variant: LayoutVariant,
-): DashboardItemDisplayMode =>
-    variant === LayoutVariants.Mobile
-        ? widget.mobileLayout.displayMode
-        : widget.layout.displayMode;
+): DashboardItemDisplayMode => placementOf(widget, variant).displayMode;
 
-function parseQuickAddConfig(config: string | undefined): QuickAddWidgetConfig | null {
-    if (!config) return null;
-    try {
-        const parsed = JSON.parse(config);
-        return typeof parsed?.trackerId === "string" ? parsed : null;
-    } catch {
-        return null;
-    }
-}
+const SURFACES: Record<DashboardItemSurface, WidgetSurface> = {
+    [DashboardItemSurface.Panel]: "panel",
+    [DashboardItemSurface.Bare]: "bare",
+    [DashboardItemSurface.Emphasized]: "emphasized",
+};
 
 /** Renders one cell of the dashboard grid; the card below is sized by its cell. */
-export function DashboardWidget({
+export const DashboardWidget = memo(function DashboardWidget(props: Props) {
+    const { widget, onContentHeight } = props;
+    const hasSurface =
+        widget.type === WidgetTypes.Analytic || widget.type === WidgetTypes.Entries;
+    const reportHeight = useMemo(
+        () =>
+            widget.autoHeight && onContentHeight
+                ? (px: number) => onContentHeight(widget.id, px)
+                : null,
+        [widget.autoHeight, widget.id, onContentHeight],
+    );
+    return (
+        <WidgetSurfaceContext.Provider
+            value={hasSurface ? (SURFACES[widget.surface] ?? "panel") : "panel"}
+        >
+            <AutoHeightContext.Provider value={reportHeight}>
+                <DashboardWidgetCard {...props} />
+            </AutoHeightContext.Provider>
+        </WidgetSurfaceContext.Provider>
+    );
+});
+
+function DashboardWidgetCard({
     widget,
     variant,
     color,
@@ -70,6 +93,7 @@ export function DashboardWidget({
     onEdit,
     onEntryClick,
     onFilterSetValues,
+    onPin,
 }: Props) {
     switch (widget.type) {
         case WidgetTypes.Analytic: {
@@ -133,6 +157,7 @@ export function DashboardWidget({
                     isConfiguring={isConfiguring}
                     flat={flat}
                     onRemove={onRemove}
+                    onPin={onPin}
                 />
             ) : null;
         }
@@ -147,6 +172,7 @@ export function DashboardWidget({
                     onRemove={onRemove}
                     onEdit={onEdit}
                     onSetValues={onFilterSetValues ?? (() => {})}
+                    onPin={onPin}
                 />
             );
         case WidgetTypes.Entries: {

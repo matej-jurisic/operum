@@ -1,0 +1,39 @@
+/* Sticks to the top of the page while the board scrolls under it. */
+.board-toolbar {
+    position: sticky;
+    top: 8px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px;
+    border: 1px solid var(--widget-border);
+    border-radius: var(--mantine-radius-md);
+    background: color-mix(in srgb, var(--widget-surface) 88%, transparent);
+    backdrop-filter: blur(8px);
+    box-shadow: var(--mantine-shadow-xs);
+}
+
+.board-toolbar-group {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.board-toolbar-group:empty {
+    display: none;
+}
+
+.board-toolbar-item {
+    height: 36px;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.board-toolbar-filter {
+    padding-right: 4px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-md);
+    background: var(--widget-surface);
+}

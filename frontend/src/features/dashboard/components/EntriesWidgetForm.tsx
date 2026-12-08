@@ -18,6 +18,7 @@ import {
     followLinksComplete,
 } from "./filterLinkUtils";
 import { SourceViewSelect } from "./SourceViewSelect";
+import { sameModeEverywhere } from "./dashboardGridLayout";
 import { WidgetDisplayModeFields } from "./WidgetDisplayModeFields";
 
 interface Props {
@@ -30,7 +31,7 @@ interface Props {
 }
 
 export function EntriesWidgetForm({ onBack, onAdd }: Props) {
-    const { widgets } = useDashboard();
+    const { widgets, activeVariant } = useDashboard();
     const filterCandidates = useMemo(() => filterCandidatesFor(widgets), [widgets]);
     const [trackers, setTrackers] = useState<TrackerDto[]>([]);
     const [trackerId, setTrackerId] = useState<string | null>(null);
@@ -41,9 +42,6 @@ export function EntriesWidgetForm({ onBack, onAdd }: Props) {
     const [viewId, setViewId] = useState<string | null>(null);
     const [filterLinks, setFilterLinks] = useState<Record<string, Record<string, string>>>({});
     const [displayMode, setDisplayMode] = useState(DashboardItemDisplayMode.Full);
-    const [mobileDisplayMode, setMobileDisplayMode] = useState(
-        DashboardItemDisplayMode.Full,
-    );
     const [isLoadingTracker, setIsLoadingTracker] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -84,8 +82,7 @@ export function EntriesWidgetForm({ onBack, onAdd }: Props) {
                 name: name.trim() || undefined,
                 columnFieldIds: columnFieldIds.length ? columnFieldIds : undefined,
                 viewId,
-                displayMode,
-                mobileDisplayMode,
+                ...sameModeEverywhere(displayMode),
             },
             { trackerId, links: filterLinks },
         );
@@ -146,10 +143,13 @@ export function EntriesWidgetForm({ onBack, onAdd }: Props) {
             )}
 
             <WidgetDisplayModeFields
-                displayMode={displayMode}
-                mobileDisplayMode={mobileDisplayMode}
-                onDisplayModeChange={setDisplayMode}
-                onMobileDisplayModeChange={setMobileDisplayMode}
+                onlyVariant={activeVariant}
+                modes={{
+                    desktop: displayMode,
+                    tablet: displayMode,
+                    mobile: displayMode,
+                }}
+                onModeChange={(_, mode) => setDisplayMode(mode)}
             />
 
             <Group justify="flex-end" mt="sm">

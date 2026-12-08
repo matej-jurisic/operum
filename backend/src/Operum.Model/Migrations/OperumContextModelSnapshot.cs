@@ -162,6 +162,9 @@ namespace Operum.Model.Migrations
                     b.Property<string>("Color")
                         .HasColumnType("text");
 
+                    b.Property<bool>("FreeLayout")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Icon")
                         .HasColumnType("text");
 
@@ -176,6 +179,9 @@ namespace Operum.Model.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
@@ -187,6 +193,9 @@ namespace Operum.Model.Migrations
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
+
+                    b.Property<bool>("AutoHeight")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("CalendarStartMonth")
                         .HasColumnType("text");
@@ -203,6 +212,9 @@ namespace Operum.Model.Migrations
 
                     b.Property<int>("DisplayMode")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("Dividers")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("EntriesWidgetId")
                         .HasColumnType("text");
@@ -237,8 +249,29 @@ namespace Operum.Model.Migrations
                     b.Property<string>("ParentTabId")
                         .HasColumnType("text");
 
+                    b.Property<bool>("Pinned")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ShowTrend")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("Surface")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TabletDisplayMode")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TabletH")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TabletW")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TabletX")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TabletY")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Type")
                         .IsRequired()

@@ -522,9 +522,14 @@ namespace Operum.Service.Services.Dashboards
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
 
+            if (!Enum.IsDefined(dto.Width))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("width"));
+
             dashboard.Name = dto.Name;
             dashboard.Color = dto.Color;
             dashboard.Icon = dto.Icon;
+            dashboard.FreeLayout = dto.FreeLayout;
+            dashboard.Width = dto.Width;
 
             await db.SaveChangesAsync();
 
@@ -544,8 +549,11 @@ namespace Operum.Service.Services.Dashboards
 
         // Builds this placement's backing Widget via WidgetsService and places it in the same
         // call. Board capacity is checked first so a request that won't fit doesn't spend a slot.
-        public async Task<Result<DashboardItemDto>> CreateAndPlaceWidget(string dashboardId, CreateAndPlaceWidgetDto dto)
+        public async Task<Result<DashboardItemDto>> CreateAndPlaceWidget(string dashboardId, CreateAndPlaceWidgetDto dto, string? onlyIn = null)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -590,18 +598,19 @@ namespace Operum.Service.Services.Dashboards
             {
                 WidgetId = widget.Id,
                 DisplayMode = dto.DisplayMode,
+                TabletDisplayMode = dto.TabletDisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode,
                 YAxisFromZero = dto.YAxisFromZero,
                 Color = dto.Color,
                 ShowTrend = dto.ShowTrend,
                 CalendarStartMonth = dto.CalendarStartMonth,
                 SourceOverrides = overrides
-            });
+            }, onlyIn);
         }
 
         // Inserts one DashboardItem + one DashboardItemSource per WidgetSource, referencing
         // the Widget that CreateAndPlaceWidget just built for this placement alone.
-        private async Task<Result<DashboardItemDto>> PlaceWidgetOnDashboard(Dashboard dashboard, Widget widget, PlaceWidgetDto dto)
+        private async Task<Result<DashboardItemDto>> PlaceWidgetOnDashboard(Dashboard dashboard, Widget widget, PlaceWidgetDto dto, string? onlyIn)
         {
             var widgetSourceIds = widget.Sources.Select(s => s.Id).ToHashSet();
             var overridesBySourceId = dto.SourceOverrides.ToDictionary(o => o.WidgetSourceId);
@@ -622,6 +631,7 @@ namespace Operum.Service.Services.Dashboards
             }
 
             var item = BuildAnalyticItem(dashboard, widget, dto, overridesBySourceId);
+            LimitToLayout(item, onlyIn);
             var sources = item.Sources;
 
             db.DashboardItems.Add(item);
@@ -652,6 +662,7 @@ namespace Operum.Service.Services.Dashboards
                 Type = item.Type,
                 Layout = MapToLayoutDto(item),
                 MobileLayout = MapToMobileLayoutDto(item),
+                TabletLayout = MapToTabletLayoutDto(item),
                 Config = item.Config,
                 ResultType = widget.ResultType,
                 Code = widget.Code,
@@ -665,7 +676,6 @@ namespace Operum.Service.Services.Dashboards
             });
         }
 
-        // Both grids are placed at once so neither has a hole the first time the board opens on the other screen size.
         private static DashboardItem BuildAnalyticItem(
             Dashboard dashboard,
             Widget widget,
@@ -673,10 +683,6 @@ namespace Operum.Service.Services.Dashboards
             IReadOnlyDictionary<string, PlaceWidgetSourceOverrideDto> overridesBySourceId)
         {
             var nextOrder = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Order) + 1 : 0;
-
-            var (width, height) = DashboardGrid.DefaultSizeFor(widget.ResultType);
-            var nextRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Y + i.H) : 0;
-            var nextMobileRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.MobileY + i.MobileH) : 0;
 
             var sources = widget.Sources.OrderBy(s => s.Order).Select(widgetSource =>
             {
@@ -690,21 +696,14 @@ namespace Operum.Service.Services.Dashboards
                 };
             }).ToList();
 
-            return new DashboardItem
+            var item = new DashboardItem
             {
                 DashboardId = dashboard.Id,
                 Order = nextOrder,
                 Type = DashboardWidgetTypes.Analytic,
                 WidgetId = widget.Id,
-                X = 0,
-                Y = nextRow,
-                W = width,
-                H = height,
-                MobileX = 0,
-                MobileY = nextMobileRow,
-                MobileW = DashboardGrid.MobileColumns,
-                MobileH = height,
                 DisplayMode = dto.DisplayMode,
+                TabletDisplayMode = dto.TabletDisplayMode ?? dto.DisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode,
                 YAxisFromZero = dto.YAxisFromZero,
                 Color = string.IsNullOrEmpty(dto.Color) ? null : dto.Color,
@@ -712,10 +711,64 @@ namespace Operum.Service.Services.Dashboards
                 CalendarStartMonth = string.IsNullOrEmpty(dto.CalendarStartMonth) ? null : dto.CalendarStartMonth,
                 Sources = sources
             };
+            PlaceAtBottom(dashboard, item, DashboardGrid.DefaultSizeFor(widget.ResultType));
+            return item;
         }
 
-        public async Task<Result<DashboardItemDto>> AddQuickAddItem(string dashboardId, AddDashboardQuickAddItemDto dto)
+        // Every grid is placed at once so none has a hole the first time the board opens on
+        // another screen size.
+        private static void PlaceAtBottom(Dashboard dashboard, DashboardItem item, (int Width, int Height) size)
         {
+            var (width, height) = size;
+            var items = dashboard.Items;
+
+            item.X = 0;
+            item.Y = items.Count > 0 ? items.Max(i => i.Y + i.H) : 0;
+            item.W = width;
+            item.H = height;
+            item.TabletX = 0;
+            item.TabletY = items.Count > 0 ? items.Max(i => i.TabletY + i.TabletH) : 0;
+            item.TabletW = DashboardGrid.TabletWidthFor(width);
+            item.TabletH = height;
+            item.MobileX = 0;
+            item.MobileY = items.Count > 0 ? items.Max(i => i.MobileY + i.MobileH) : 0;
+            item.MobileW = DashboardGrid.MobileColumns;
+            item.MobileH = height;
+        }
+
+        private static bool IsValidOnlyIn(string? onlyIn) =>
+            onlyIn == null || DashboardLayoutVariants.IsValid(onlyIn);
+
+        // An item added while arranging one layout stays off the others until placed there.
+        private static void LimitToLayout(DashboardItem item, string? onlyIn)
+        {
+            if (onlyIn == null) return;
+            foreach (var variant in DashboardLayoutVariants.All.Where(v => v != onlyIn))
+                SetDisplayMode(item, variant, DashboardItemDisplayMode.Hidden);
+        }
+
+        private static DashboardItemDisplayMode DisplayModeIn(DashboardItem item, string variant) => variant switch
+        {
+            DashboardLayoutVariants.Mobile => item.MobileDisplayMode,
+            DashboardLayoutVariants.Tablet => item.TabletDisplayMode,
+            _ => item.DisplayMode
+        };
+
+        private static void SetDisplayMode(DashboardItem item, string variant, DashboardItemDisplayMode mode)
+        {
+            switch (variant)
+            {
+                case DashboardLayoutVariants.Mobile: item.MobileDisplayMode = mode; break;
+                case DashboardLayoutVariants.Tablet: item.TabletDisplayMode = mode; break;
+                default: item.DisplayMode = mode; break;
+            }
+        }
+
+        public async Task<Result<DashboardItemDto>> AddQuickAddItem(string dashboardId, AddDashboardQuickAddItemDto dto, string? onlyIn = null)
+        {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -735,7 +788,7 @@ namespace Operum.Service.Services.Dashboards
                 return Result.Failure(ResultStatusCodes.Forbidden);
 
             var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.QuickAdd, DashboardGrid.QuickAddSize,
-                JsonSerializer.Serialize(new QuickAddWidgetConfigDto { TrackerId = dto.TrackerId }, ConfigJsonOptions));
+                JsonSerializer.Serialize(new QuickAddWidgetConfigDto { TrackerId = dto.TrackerId }, ConfigJsonOptions), onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -801,8 +854,11 @@ namespace Operum.Service.Services.Dashboards
 
         // ----- Filter widget (clause set typed on the board, with matching-shape presets) -----
 
-        public async Task<Result<DashboardItemDto>> AddFilterItem(string dashboardId, SaveFilterItemDto dto)
+        public async Task<Result<DashboardItemDto>> AddFilterItem(string dashboardId, SaveFilterItemDto dto, string? onlyIn = null)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var user = currentUserService.GetCurrentUser();
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
@@ -817,7 +873,7 @@ namespace Operum.Service.Services.Dashboards
 
             var config = JsonSerializer.Serialize(built.Data, ConfigJsonOptions);
 
-            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.Filter, DashboardGrid.FilterSize, config);
+            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.Filter, DashboardGrid.FilterSize, config, onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -1175,8 +1231,11 @@ namespace Operum.Service.Services.Dashboards
         }
 
         // The Entries equivalent of CreateAndPlaceWidget.
-        public async Task<Result<DashboardItemDto>> CreateAndPlaceEntriesWidget(string dashboardId, CreateAndPlaceEntriesWidgetDto dto)
+        public async Task<Result<DashboardItemDto>> CreateAndPlaceEntriesWidget(string dashboardId, CreateAndPlaceEntriesWidgetDto dto, string? onlyIn = null)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -1196,13 +1255,14 @@ namespace Operum.Service.Services.Dashboards
                 ColumnFieldIds = dto.ColumnFieldIds,
                 ViewId = dto.ViewId,
                 DisplayMode = dto.DisplayMode,
+                TabletDisplayMode = dto.TabletDisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode
-            });
+            }, onlyIn);
         }
 
         // Inserts one Entries DashboardItem referencing the EntriesWidget that
         // CreateAndPlaceEntriesWidget just built for this placement alone.
-        private async Task<Result<DashboardItemDto>> PlaceEntriesWidgetOnDashboard(Dashboard dashboard, EntriesWidget entriesWidget, PlaceEntriesWidgetDto dto)
+        private async Task<Result<DashboardItemDto>> PlaceEntriesWidgetOnDashboard(Dashboard dashboard, EntriesWidget entriesWidget, PlaceEntriesWidgetDto dto, string? onlyIn)
         {
             var columns = await ResolveEntriesColumns(entriesWidget.TrackerId, dto.ColumnFieldIds);
             if (columns.IsFailure)
@@ -1213,9 +1273,6 @@ namespace Operum.Service.Services.Dashboards
                 return Result.Failure(view.StatusCode, view.Messages);
 
             var nextOrder = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Order) + 1 : 0;
-            var nextRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Y + i.H) : 0;
-            var nextMobileRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.MobileY + i.MobileH) : 0;
-            var (width, height) = DashboardGrid.EntriesSize;
 
             var item = new DashboardItem
             {
@@ -1228,17 +1285,12 @@ namespace Operum.Service.Services.Dashboards
                     ColumnFieldIds = columns.Data!,
                     ViewId = view.Data
                 }, ConfigJsonOptions),
-                X = 0,
-                Y = nextRow,
-                W = width,
-                H = height,
-                MobileX = 0,
-                MobileY = nextMobileRow,
-                MobileW = DashboardGrid.MobileColumns,
-                MobileH = height,
                 DisplayMode = dto.DisplayMode,
+                TabletDisplayMode = dto.TabletDisplayMode ?? dto.DisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode
             };
+            PlaceAtBottom(dashboard, item, DashboardGrid.EntriesSize);
+            LimitToLayout(item, onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -1246,18 +1298,21 @@ namespace Operum.Service.Services.Dashboards
             return Result.Success(MapToItemDto(item));
         }
 
-        public async Task<Result<DashboardItemDto>> AddHeaderItem(string dashboardId, AddDashboardHeaderItemDto dto)
+        public async Task<Result<DashboardItemDto>> AddHeaderItem(string dashboardId, AddDashboardHeaderItemDto dto, string? onlyIn = null)
         {
-            return await AddTextItem(dashboardId, DashboardWidgetTypes.Header, DashboardGrid.HeaderSize, dto.Text);
+            return await AddTextItem(dashboardId, DashboardWidgetTypes.Header, DashboardGrid.HeaderSize, dto.Text, onlyIn);
         }
 
-        public async Task<Result<DashboardItemDto>> AddNoteItem(string dashboardId, AddDashboardNoteItemDto dto)
+        public async Task<Result<DashboardItemDto>> AddNoteItem(string dashboardId, AddDashboardNoteItemDto dto, string? onlyIn = null)
         {
-            return await AddTextItem(dashboardId, DashboardWidgetTypes.Note, DashboardGrid.NoteSize, dto.Text);
+            return await AddTextItem(dashboardId, DashboardWidgetTypes.Note, DashboardGrid.NoteSize, dto.Text, onlyIn);
         }
 
-        public async Task<Result<DashboardItemDto>> AddDividerItem(string dashboardId)
+        public async Task<Result<DashboardItemDto>> AddDividerItem(string dashboardId, string? onlyIn = null)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -1265,7 +1320,7 @@ namespace Operum.Service.Services.Dashboards
             if (dashboard.Items.Count >= DataLimits.MaxDashboardItemCount)
                 return Result.Failure(ResultStatusCodes.Conflict, Messages.MaxNumberReached("dashboard items", DataLimits.MaxDashboardItemCount));
 
-            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.Divider, DashboardGrid.DividerSize, config: null);
+            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.Divider, DashboardGrid.DividerSize, config: null, onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -1273,8 +1328,11 @@ namespace Operum.Service.Services.Dashboards
             return Result.Success(MapToItemDto(item));
         }
 
-        public async Task<Result<DashboardItemDto>> AddTabsContainerItem(string dashboardId)
+        public async Task<Result<DashboardItemDto>> AddTabsContainerItem(string dashboardId, string? onlyIn = null)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -1287,7 +1345,7 @@ namespace Operum.Service.Services.Dashboards
                 Tabs = [new TabDefDto { Id = Guid.NewGuid().ToString(), Name = "Tab 1" }]
             }, ConfigJsonOptions);
 
-            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.TabsContainer, DashboardGrid.TabsContainerSize, config);
+            var item = BuildLayoutItem(dashboard, dashboardId, DashboardWidgetTypes.TabsContainer, DashboardGrid.TabsContainerSize, config, onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -1407,8 +1465,11 @@ namespace Operum.Service.Services.Dashboards
             return Result.Success(await BuildWidgets(dashboard, scope));
         }
 
-        private async Task<Result<DashboardItemDto>> AddTextItem(string dashboardId, string type, (int Width, int Height) size, string text)
+        private async Task<Result<DashboardItemDto>> AddTextItem(string dashboardId, string type, (int Width, int Height) size, string text, string? onlyIn)
         {
+            if (!IsValidOnlyIn(onlyIn))
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("layout variant"));
+
             var dashboard = await GetUserDashboard(dashboardId);
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
@@ -1417,7 +1478,7 @@ namespace Operum.Service.Services.Dashboards
                 return Result.Failure(ResultStatusCodes.Conflict, Messages.MaxNumberReached("dashboard items", DataLimits.MaxDashboardItemCount));
 
             var config = JsonSerializer.Serialize(new TextWidgetConfigDto { Text = text }, ConfigJsonOptions);
-            var item = BuildLayoutItem(dashboard, dashboardId, type, size, config);
+            var item = BuildLayoutItem(dashboard, dashboardId, type, size, config, onlyIn);
 
             db.DashboardItems.Add(item);
             await db.SaveChangesAsync();
@@ -1425,28 +1486,18 @@ namespace Operum.Service.Services.Dashboards
             return Result.Success(MapToItemDto(item));
         }
 
-        private static DashboardItem BuildLayoutItem(Dashboard dashboard, string dashboardId, string type, (int Width, int Height) size, string? config)
+        private static DashboardItem BuildLayoutItem(Dashboard dashboard, string dashboardId, string type, (int Width, int Height) size, string? config, string? onlyIn)
         {
-            var nextOrder = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Order) + 1 : 0;
-            var nextRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Y + i.H) : 0;
-            var nextMobileRow = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.MobileY + i.MobileH) : 0;
-            var (width, height) = size;
-
-            return new DashboardItem
+            var item = new DashboardItem
             {
                 DashboardId = dashboardId,
-                Order = nextOrder,
+                Order = dashboard.Items.Count > 0 ? dashboard.Items.Max(i => i.Order) + 1 : 0,
                 Type = type,
-                Config = config,
-                X = 0,
-                Y = nextRow,
-                W = width,
-                H = height,
-                MobileX = 0,
-                MobileY = nextMobileRow,
-                MobileW = DashboardGrid.MobileColumns,
-                MobileH = height
+                Config = config
             };
+            PlaceAtBottom(dashboard, item, size);
+            LimitToLayout(item, onlyIn);
+            return item;
         }
 
         // Most fields here are placement-level (display mode, color, per-source label/view),
@@ -1523,6 +1574,7 @@ namespace Operum.Service.Services.Dashboards
 
             item.DisplayMode = dto.DisplayMode;
             item.MobileDisplayMode = dto.MobileDisplayMode;
+            if (dto.TabletDisplayMode.HasValue) item.TabletDisplayMode = dto.TabletDisplayMode.Value;
             item.YAxisFromZero = dto.YAxisFromZero;
             item.GoalConditionalTargets = conditionalTargetsJson;
             item.Color = string.IsNullOrEmpty(dto.Color) ? null : dto.Color;
@@ -1605,6 +1657,7 @@ namespace Operum.Service.Services.Dashboards
             }, ConfigJsonOptions);
             item.DisplayMode = dto.DisplayMode;
             item.MobileDisplayMode = dto.MobileDisplayMode;
+            if (dto.TabletDisplayMode.HasValue) item.TabletDisplayMode = dto.TabletDisplayMode.Value;
 
             await db.SaveChangesAsync();
 
@@ -1636,6 +1689,115 @@ namespace Operum.Service.Services.Dashboards
             await db.SaveChangesAsync();
 
             return Result.Success(MapToItemDto(item));
+        }
+
+        public async Task<Result<List<DashboardWidgetDto>>> UpdateItemAppearance(string dashboardId, string itemId, UpdateDashboardItemAppearanceDto dto)
+        {
+            var dashboard = await GetUserDashboard(dashboardId);
+            if (dashboard == null)
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
+
+            var item = dashboard.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item == null)
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard item"));
+
+            if (dto.Surface.HasValue && item.Type is not (DashboardWidgetTypes.Analytic or DashboardWidgetTypes.Entries))
+                return Result.Failure(ResultStatusCodes.BadRequest, "Only chart and entries widgets have a surface.");
+            if (dto.Pinned.HasValue && item.Type is not (DashboardWidgetTypes.Filter or DashboardWidgetTypes.QuickAdd))
+                return Result.Failure(ResultStatusCodes.BadRequest, "Only filter and quick add widgets can be pinned.");
+            if (dto.Dividers.HasValue && item.Type != DashboardWidgetTypes.Container)
+                return Result.Failure(ResultStatusCodes.BadRequest, "Only groups can show dividers.");
+            if (dto.AutoHeight.HasValue && item.Type is not (DashboardWidgetTypes.Note or DashboardWidgetTypes.Entries))
+                return Result.Failure(ResultStatusCodes.BadRequest, "Only note and entries widgets can fit their content.");
+
+            if (dto.Surface.HasValue) item.Surface = dto.Surface.Value;
+            if (dto.Dividers.HasValue) item.Dividers = dto.Dividers.Value;
+            if (dto.AutoHeight.HasValue) item.AutoHeight = dto.AutoHeight.Value;
+
+            if (dto.Pinned == true && !item.Pinned)
+            {
+                // The toolbar sits outside every grid, so a pinned item leaves its group or tab.
+                // A TabsContainer child's Y is relative to the panel; re-baseline it for unpinning.
+                var parent = dashboard.Items.FirstOrDefault(i => i.Id == item.ParentItemId);
+                if (parent?.Type == DashboardWidgetTypes.TabsContainer)
+                {
+                    item.Y += parent.Y;
+                    item.X = Math.Min(item.X, Math.Max(0, DashboardGrid.Columns - item.W));
+                }
+                item.ParentItemId = null;
+                item.ParentTabId = null;
+
+                if (parent?.Type == DashboardWidgetTypes.Container
+                    && !dashboard.Items.Any(i => i.ParentItemId == parent.Id))
+                    db.DashboardItems.Remove(parent);
+            }
+            if (dto.Pinned.HasValue) item.Pinned = dto.Pinned.Value;
+
+            await db.SaveChangesAsync();
+            return Result.Success(await BuildWidgets(dashboard, new HashSet<string> { item.Id }));
+        }
+
+        public async Task<Result<List<DashboardWidgetDto>>> SetItemVisibility(string dashboardId, string itemId, SetDashboardItemVisibilityDto dto)
+        {
+            var dashboard = await GetUserDashboard(dashboardId);
+            if (dashboard == null)
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
+
+            var item = dashboard.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item == null)
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard item"));
+
+            // A group owns no placement; it shows wherever its members do.
+            if (item.Type == DashboardWidgetTypes.Container)
+                return Result.Failure(ResultStatusCodes.BadRequest, Messages.NotAllowed("hiding a group"));
+
+            var wasHidden = DisplayModeIn(item, dto.Variant) == DashboardItemDisplayMode.Hidden;
+            if (!dto.Visible)
+                SetDisplayMode(item, dto.Variant, DashboardItemDisplayMode.Hidden);
+            else if (wasHidden)
+            {
+                SetDisplayMode(item, dto.Variant, DashboardItemDisplayMode.Full);
+                MoveToBottom(dashboard, item, dto.Variant);
+            }
+
+            await db.SaveChangesAsync();
+            return Result.Success(await BuildWidgets(dashboard, new HashSet<string> { item.Id }));
+        }
+
+        // A hidden item's stored placement is stale, so one coming back lands below everything
+        // else on that grid rather than on top of whatever moved into its old spot.
+        private static void MoveToBottom(Dashboard dashboard, DashboardItem item, string variant)
+        {
+            var shown = dashboard.Items.Where(i =>
+                i.Id != item.Id
+                && i.Type != DashboardWidgetTypes.Container
+                && DisplayModeIn(i, variant) != DashboardItemDisplayMode.Hidden);
+
+            // The flat grids don't draw a TabsContainer; its children join the flow instead.
+            var flat = shown.Where(i => i.Type != DashboardWidgetTypes.TabsContainer);
+            if (variant == DashboardLayoutVariants.Mobile)
+            {
+                item.MobileY = flat.Select(i => i.MobileY + i.MobileH).DefaultIfEmpty(0).Max();
+                return;
+            }
+            if (variant == DashboardLayoutVariants.Tablet)
+            {
+                item.TabletY = flat.Select(i => i.TabletY + i.TabletH).DefaultIfEmpty(0).Max();
+                return;
+            }
+
+            // Only the desktop grid nests: a TabsContainer child is placed within its own tab.
+            var tabsParent = dashboard.Items.FirstOrDefault(i =>
+                i.Id == item.ParentItemId && i.Type == DashboardWidgetTypes.TabsContainer);
+            var tabsContainerIds = dashboard.Items
+                .Where(i => i.Type == DashboardWidgetTypes.TabsContainer)
+                .Select(i => i.Id)
+                .ToHashSet();
+            var siblings = tabsParent != null
+                ? shown.Where(i => i.ParentItemId == tabsParent.Id && i.ParentTabId == item.ParentTabId)
+                : shown.Where(i => i.ParentItemId == null || !tabsContainerIds.Contains(i.ParentItemId));
+
+            item.Y = siblings.Select(i => i.Y + i.H).DefaultIfEmpty(0).Max();
         }
 
         public async Task<Result> RemoveDashboardItem(string dashboardId, string itemId)
@@ -1791,6 +1953,15 @@ namespace Operum.Service.Services.Dashboards
                 item.MobileH = height;
                 item.MobileX = Math.Clamp(x, 0, columns - width);
                 item.MobileY = Math.Max(y, 0);
+                return;
+            }
+
+            if (variant == DashboardLayoutVariants.Tablet)
+            {
+                item.TabletW = width;
+                item.TabletH = height;
+                item.TabletX = Math.Clamp(x, 0, columns - width);
+                item.TabletY = Math.Max(y, 0);
                 return;
             }
 
@@ -1950,6 +2121,8 @@ namespace Operum.Service.Services.Dashboards
             Name = d.Name,
             Color = d.Color,
             Icon = d.Icon,
+            FreeLayout = d.FreeLayout,
+            Width = d.Width,
             Items = d.Items.OrderBy(i => i.Order).Select(MapToItemDto).ToList()
         };
 
@@ -1962,6 +2135,7 @@ namespace Operum.Service.Services.Dashboards
             ParentTabId = item.ParentTabId,
             Layout = MapToLayoutDto(item),
             MobileLayout = MapToMobileLayoutDto(item),
+            TabletLayout = MapToTabletLayoutDto(item),
             Config = item.Config,
             Name = ResolveItemName(item),
             RawName = ResolveRawName(item),
@@ -2035,6 +2209,15 @@ namespace Operum.Service.Services.Dashboards
             DisplayMode = i.MobileDisplayMode
         };
 
+        private static DashboardWidgetLayoutDto MapToTabletLayoutDto(DashboardItem i) => new()
+        {
+            X = i.TabletX,
+            Y = i.TabletY,
+            W = i.TabletW,
+            H = i.TabletH,
+            DisplayMode = i.TabletDisplayMode
+        };
+
         private static DashboardWidgetDto MapToWidgetDto(
             DashboardItem item,
             AnalyticDto? analytic,
@@ -2050,13 +2233,18 @@ namespace Operum.Service.Services.Dashboards
             ParentTabId = item.ParentTabId,
             Layout = MapToLayoutDto(item),
             MobileLayout = MapToMobileLayoutDto(item),
+            TabletLayout = MapToTabletLayoutDto(item),
             Config = item.Config,
             Analytic = analytic,
             QuickAddTracker = quickAddTracker,
             Filter = filter,
             EntriesWidget = entriesWidget,
             TrackerColor = trackerColor,
-            Color = honorColorOverride ? item.Color : null
+            Color = honorColorOverride ? item.Color : null,
+            Surface = item.Surface,
+            Pinned = item.Pinned,
+            Dividers = item.Dividers,
+            AutoHeight = item.AutoHeight
         };
 
         private static QuickAddWidgetConfigDto? TryParseQuickAddConfig(string? config)

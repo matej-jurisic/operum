@@ -11,6 +11,7 @@ namespace Operum.Model.DTOs.Dashboard
         public string? ParentTabId { get; set; }
         public DashboardWidgetLayoutDto Layout { get; set; } = new();
         public DashboardWidgetLayoutDto MobileLayout { get; set; } = new();
+        public DashboardWidgetLayoutDto TabletLayout { get; set; } = new();
         public string? Config { get; set; }
         // Empty for kinds with no name (View/QuickAdd/Header/Divider/Note). Lets a form label
         // this item without a second fetch; see ViewWidgetForm.

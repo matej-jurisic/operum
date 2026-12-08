@@ -37,8 +37,16 @@ namespace Operum.Model.Models
         public int MobileW { get; set; }
         public int MobileH { get; set; }
 
-        // Analytic/Entries widgets only.
+        // In DashboardGrid.TabletColumns columns. Like the mobile grid it is flat: always
+        // board-relative, even for a TabsContainer child.
+        public int TabletX { get; set; }
+        public int TabletY { get; set; }
+        public int TabletW { get; set; }
+        public int TabletH { get; set; }
+
+        // Hidden means the item is not on that layout. Expandable is Analytic/Entries only.
         public DashboardItemDisplayMode DisplayMode { get; set; }
+        public DashboardItemDisplayMode TabletDisplayMode { get; set; }
         public DashboardItemDisplayMode MobileDisplayMode { get; set; }
 
         // Line chart widgets only; ignored by every other widget type.
@@ -57,6 +65,18 @@ namespace Operum.Model.Models
 
         // Calendar placements only; a CalendarStartMonths value, null for automatic.
         public string? CalendarStartMonth { get; set; }
+
+        // Analytic/Entries placements only.
+        public DashboardItemSurface Surface { get; set; }
+
+        // Filter/QuickAdd only: shown in the board's toolbar instead of on either grid.
+        public bool Pinned { get; set; }
+
+        // Container only: draws dividers between members inside the group's shape.
+        public bool Dividers { get; set; }
+
+        // Note/Entries only: the client grows the cell to fit the content instead of using H.
+        public bool AutoHeight { get; set; }
 
         public string DashboardId { get; set; } = string.Empty;
         [ForeignKey(nameof(DashboardId))]

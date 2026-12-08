@@ -55,21 +55,21 @@ namespace Operum.API.Controllers
         }
 
         [HttpPost("{dashboardId}/items")]
-        public async Task<IActionResult> CreateAndPlaceWidget([FromRoute] string dashboardId, [FromBody] CreateAndPlaceWidgetDto dto)
+        public async Task<IActionResult> CreateAndPlaceWidget([FromRoute] string dashboardId, [FromBody] CreateAndPlaceWidgetDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.CreateAndPlaceWidget(dashboardId, dto));
+            return GetApiResponse(await dashboardService.CreateAndPlaceWidget(dashboardId, dto, onlyIn));
         }
 
         [HttpPost("{dashboardId}/items/quick-add")]
-        public async Task<IActionResult> AddQuickAddItem([FromRoute] string dashboardId, [FromBody] AddDashboardQuickAddItemDto dto)
+        public async Task<IActionResult> AddQuickAddItem([FromRoute] string dashboardId, [FromBody] AddDashboardQuickAddItemDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddQuickAddItem(dashboardId, dto));
+            return GetApiResponse(await dashboardService.AddQuickAddItem(dashboardId, dto, onlyIn));
         }
 
         [HttpPost("{dashboardId}/items/filter")]
-        public async Task<IActionResult> AddFilterItem([FromRoute] string dashboardId, [FromBody] SaveFilterItemDto dto)
+        public async Task<IActionResult> AddFilterItem([FromRoute] string dashboardId, [FromBody] SaveFilterItemDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddFilterItem(dashboardId, dto));
+            return GetApiResponse(await dashboardService.AddFilterItem(dashboardId, dto, onlyIn));
         }
 
         [HttpGet("{dashboardId}/views")]
@@ -103,27 +103,27 @@ namespace Operum.API.Controllers
         }
 
         [HttpPost("{dashboardId}/items/entries")]
-        public async Task<IActionResult> CreateAndPlaceEntriesWidget([FromRoute] string dashboardId, [FromBody] CreateAndPlaceEntriesWidgetDto dto)
+        public async Task<IActionResult> CreateAndPlaceEntriesWidget([FromRoute] string dashboardId, [FromBody] CreateAndPlaceEntriesWidgetDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.CreateAndPlaceEntriesWidget(dashboardId, dto));
+            return GetApiResponse(await dashboardService.CreateAndPlaceEntriesWidget(dashboardId, dto, onlyIn));
         }
 
         [HttpPost("{dashboardId}/items/header")]
-        public async Task<IActionResult> AddHeaderItem([FromRoute] string dashboardId, [FromBody] AddDashboardHeaderItemDto dto)
+        public async Task<IActionResult> AddHeaderItem([FromRoute] string dashboardId, [FromBody] AddDashboardHeaderItemDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddHeaderItem(dashboardId, dto));
+            return GetApiResponse(await dashboardService.AddHeaderItem(dashboardId, dto, onlyIn));
         }
 
         [HttpPost("{dashboardId}/items/divider")]
-        public async Task<IActionResult> AddDividerItem([FromRoute] string dashboardId)
+        public async Task<IActionResult> AddDividerItem([FromRoute] string dashboardId, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddDividerItem(dashboardId));
+            return GetApiResponse(await dashboardService.AddDividerItem(dashboardId, onlyIn));
         }
 
         [HttpPost("{dashboardId}/items/note")]
-        public async Task<IActionResult> AddNoteItem([FromRoute] string dashboardId, [FromBody] AddDashboardNoteItemDto dto)
+        public async Task<IActionResult> AddNoteItem([FromRoute] string dashboardId, [FromBody] AddDashboardNoteItemDto dto, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddNoteItem(dashboardId, dto));
+            return GetApiResponse(await dashboardService.AddNoteItem(dashboardId, dto, onlyIn));
         }
 
         // Creates a container and tags the named items as its members in one atomic step.
@@ -134,9 +134,9 @@ namespace Operum.API.Controllers
         }
 
         [HttpPost("{dashboardId}/items/tabs-container")]
-        public async Task<IActionResult> AddTabsContainerItem([FromRoute] string dashboardId)
+        public async Task<IActionResult> AddTabsContainerItem([FromRoute] string dashboardId, [FromQuery] string? onlyIn)
         {
-            return GetApiResponse(await dashboardService.AddTabsContainerItem(dashboardId));
+            return GetApiResponse(await dashboardService.AddTabsContainerItem(dashboardId, onlyIn));
         }
 
         // A tabs container's title and whole tab list; removing a tab moves its child widgets to the first remaining tab. Like every write below, the response carries only the widgets this write could have changed.
@@ -178,6 +178,19 @@ namespace Operum.API.Controllers
         public async Task<IActionResult> SetTextWidgetContent([FromRoute] string dashboardId, [FromRoute] string itemId, [FromBody] SetTextWidgetContentDto dto)
         {
             return GetApiResponse(await dashboardService.SetTextWidgetContent(dashboardId, itemId, dto));
+        }
+
+        // Pinning moves a filter or quick add widget out of the grid and into the board's toolbar.
+        [HttpPut("{dashboardId}/items/{itemId}/appearance")]
+        public async Task<IActionResult> UpdateItemAppearance([FromRoute] string dashboardId, [FromRoute] string itemId, [FromBody] UpdateDashboardItemAppearanceDto dto)
+        {
+            return GetApiResponse(await dashboardService.UpdateItemAppearance(dashboardId, itemId, dto));
+        }
+
+        [HttpPut("{dashboardId}/items/{itemId}/visibility")]
+        public async Task<IActionResult> SetItemVisibility([FromRoute] string dashboardId, [FromRoute] string itemId, [FromBody] SetDashboardItemVisibilityDto dto)
+        {
+            return GetApiResponse(await dashboardService.SetItemVisibility(dashboardId, itemId, dto));
         }
 
         [HttpDelete("{dashboardId}/items/{itemId}")]

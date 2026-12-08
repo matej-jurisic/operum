@@ -28,6 +28,8 @@ export function widgetLabel(widget: DashboardWidgetDto): string {
             return "Filter";
         case WidgetTypes.QuickAdd:
             return "Quick-add button";
+        case WidgetTypes.TabsContainer:
+            return "Tabs";
         default:
             return "Widget";
     }

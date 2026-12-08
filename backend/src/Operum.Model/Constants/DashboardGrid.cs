@@ -2,19 +2,28 @@ using Operum.Model.Constants.Analytics;
 
 namespace Operum.Model.Constants
 {
-    // Two grids: the wide one a desktop renders, the narrow one a phone renders (see
+    // Three grids: desktop, tablet and phone (see
     // DashboardLayoutVariants). Client-sent placements are clamped to these bounds before save.
     public static class DashboardGrid
     {
         // Row is 2px on the client; drag/resize snaps to row + 16px margin = 18px per unit.
         public const int Columns = 24;
+        public const int TabletColumns = 12;
         public const int MobileColumns = 4;
         public const int MinWidth = 2;
         public const int MinHeight = 2;
         public const int MaxHeight = 160;
 
-        public static int ColumnsFor(string variant) =>
-            variant == DashboardLayoutVariants.Mobile ? MobileColumns : Columns;
+        public static int ColumnsFor(string variant) => variant switch
+        {
+            DashboardLayoutVariants.Mobile => MobileColumns,
+            DashboardLayoutVariants.Tablet => TabletColumns,
+            _ => Columns
+        };
+
+        // A desktop width carried over to the half-as-wide tablet grid.
+        public static int TabletWidthFor(int desktopWidth) =>
+            Math.Clamp((desktopWidth + 1) / 2, MinWidth, TabletColumns);
 
         public static int MinWidthFor(string variant) =>
             Math.Min(MinWidth, ColumnsFor(variant));

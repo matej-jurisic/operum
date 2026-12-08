@@ -11,7 +11,7 @@ namespace Operum.Model.DTOs.Dashboard
         public int Y { get; set; }
         public int W { get; set; }
         public int H { get; set; }
-        // Analytic/Entries widgets only.
+        // Hidden: not on this layout. Expandable: Analytic/Entries only.
         public DashboardItemDisplayMode DisplayMode { get; set; }
     }
 
@@ -77,6 +77,8 @@ namespace Operum.Model.DTOs.Dashboard
         public DashboardWidgetLayoutDto Layout { get; set; } = new();
         // In DashboardGrid.MobileColumns columns; the client writes back only the one it rendered.
         public DashboardWidgetLayoutDto MobileLayout { get; set; } = new();
+        // In DashboardGrid.TabletColumns columns.
+        public DashboardWidgetLayoutDto TabletLayout { get; set; } = new();
         public string? Config { get; set; }
         public AnalyticDto? Analytic { get; set; }
         public QuickAddTrackerDto? QuickAddTracker { get; set; }
@@ -88,5 +90,9 @@ namespace Operum.Model.DTOs.Dashboard
         // Beats TrackerColor and the dashboard color; only set for a single-tracker widget,
         // see DashboardService.BuildWidgets.
         public string? Color { get; set; }
+        public DashboardItemSurface Surface { get; set; }
+        public bool Pinned { get; set; }
+        public bool Dividers { get; set; }
+        public bool AutoHeight { get; set; }
     }
 }

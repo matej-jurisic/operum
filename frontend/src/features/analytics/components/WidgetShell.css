@@ -14,3 +14,8 @@
     border: 1px solid var(--widget-border);
     box-shadow: var(--mantine-shadow-xs);
 }
+
+.widget-shell[data-emphasized] {
+    background: color-mix(in srgb, var(--widget-tint) 10%, var(--widget-surface));
+    border: 1px solid color-mix(in srgb, var(--widget-tint) 28%, transparent);
+}

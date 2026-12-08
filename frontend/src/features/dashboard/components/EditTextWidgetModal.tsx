@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, Textarea, TextInput } from "@mantine/core";
+import { Button, Group, Modal, Stack, Switch, Textarea, TextInput } from "@mantine/core";
 import { useState } from "react";
 
 interface Props {
@@ -8,6 +8,9 @@ interface Props {
     color: string;
     onClose: () => void;
     onSave: (itemId: string, text: string) => Promise<void>;
+    /** Notes only: offers growing the cell to fit the text. */
+    initialAutoHeight?: boolean;
+    onAutoHeightChange?: (itemId: string, autoHeight: boolean) => Promise<void>;
 }
 
 // Kept in step with DataLimits.MaxHeaderTextLength / MaxNoteTextLength on the backend.
@@ -32,8 +35,18 @@ const COPY: Record<Props["kind"], { title: string; label: string; placeholder: s
 };
 
 /** Unlike EditWidgetModal, needs no fetch: the text is already in Config, which the board holds. */
-export function EditTextWidgetModal({ itemId, kind, initialText, color, onClose, onSave }: Props) {
+export function EditTextWidgetModal({
+    itemId,
+    kind,
+    initialText,
+    color,
+    onClose,
+    onSave,
+    initialAutoHeight = false,
+    onAutoHeightChange,
+}: Props) {
     const [text, setText] = useState(initialText);
+    const [autoHeight, setAutoHeight] = useState(initialAutoHeight);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const maxLength = MAX_LENGTH[kind];
@@ -47,6 +60,8 @@ export function EditTextWidgetModal({ itemId, kind, initialText, color, onClose,
         setIsSubmitting(true);
         try {
             await onSave(itemId, trimmed);
+            if (onAutoHeightChange && autoHeight !== initialAutoHeight)
+                await onAutoHeightChange(itemId, autoHeight);
         } finally {
             setIsSubmitting(false);
         }
@@ -77,6 +92,14 @@ export function EditTextWidgetModal({ itemId, kind, initialText, color, onClose,
                         value={text}
                         onChange={(event) => setText(event.currentTarget.value)}
                         data-autofocus
+                    />
+                )}
+
+                {onAutoHeightChange && (
+                    <Switch
+                        label="Fit height to text"
+                        checked={autoHeight}
+                        onChange={(event) => setAutoHeight(event.currentTarget.checked)}
                     />
                 )}
 

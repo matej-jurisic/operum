@@ -2,6 +2,7 @@ import React, {
     createContext,
     useCallback,
     useContext,
+    useMemo,
     useState,
 } from "react";
 import { dashboardController } from "../api/dashboardController";
@@ -27,6 +28,7 @@ import {
     SaveFilterItemDto,
     SaveTabsContainerDto,
     UpdateDashboardEntriesItemDto,
+    UpdateDashboardItemAppearanceDto,
     UpdateDashboardItemDto,
     WidgetTypes,
 } from "../types/DashboardDto";
@@ -37,6 +39,11 @@ type DashboardContextType = {
     widgets: DashboardWidgetDto[];
     isLoading: boolean;
     refreshWidgets: () => Promise<void>;
+    /** The layout on screen (or being previewed). Anything added goes onto this one only. */
+    activeVariant: LayoutVariant;
+    setActiveVariant: (variant: LayoutVariant) => void;
+    /** Puts a widget on, or takes it off, one layout; deleting is removeItem. */
+    setVisibility: (itemId: string, variant: LayoutVariant, visible: boolean) => Promise<void>;
     /** followFilters links the new widget's tracker(s) to existing filter widgets in the
         same step, so it never loads unfiltered first. See FilterFollowChecklist. */
     createAndPlaceWidget: (
@@ -69,6 +76,7 @@ type DashboardContextType = {
         filter no longer followed. See FilterFollowChecklist. */
     syncFilterFollows: (itemId: string, sources: FilterFollowLinks[]) => Promise<void>;
     setTextContent: (itemId: string, text: string) => Promise<void>;
+    updateAppearance: (itemId: string, dto: UpdateDashboardItemAppearanceDto) => Promise<void>;
     removeItem: (itemId: string) => Promise<void>;
     saveLayout: (
         variant: LayoutVariant,
@@ -85,13 +93,18 @@ export const DashboardProvider: React.FC<{
     children: React.ReactNode;
 }> = ({ dashboardId, children }) => {
     const [widgets, setWidgets] = useState<DashboardWidgetDto[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
+    // Only the first load counts: a later refetch keeps the board mounted, since unmounting
+    // it would rebuild every chart from scratch.
+    const [isLoading, setIsLoading] = useState(true);
+    const [activeVariant, setActiveVariant] = useState<LayoutVariant>(LayoutVariants.Desktop);
 
     const refreshWidgets = useCallback(async () => {
-        setIsLoading(true);
-        const res = await dashboardController.getDashboardWidgets(dashboardId);
-        setWidgets(res.data ?? []);
-        setIsLoading(false);
+        try {
+            const res = await dashboardController.getDashboardWidgets(dashboardId);
+            setWidgets(res.data ?? []);
+        } finally {
+            setIsLoading(false);
+        }
     }, [dashboardId]);
 
     // Every write below hands back only the widgets it could have changed (see
@@ -115,7 +128,7 @@ export const DashboardProvider: React.FC<{
     // A full resync rather than an append: also touches a filter the item used to follow but
     // isn't in `sources` anymore, so an edit can drop a follow, not just add one. At creation
     // there's nothing to drop yet, so this behaves like a plain append there.
-    const syncFilterFollows = async (itemId: string, sources: FilterFollowLinks[]) => {
+    const syncFilterFollows = useCallback(async (itemId: string, sources: FilterFollowLinks[]) => {
         const byFilter = new Map<
             string,
             { trackerId: string; fieldBySlotId: Record<string, string> }[]
@@ -146,11 +159,11 @@ export const DashboardProvider: React.FC<{
             const res = await dashboardController.updateFilterItem(dashboardId, widget.id, dto);
             patchWidgets(res.data);
         }
-    };
+    }, [dashboardId, widgets, patchWidgets]);
 
     // Targets are validated against the filter clauses followed, so both add paths apply
     // the follow links first, then send targets through the normal item-update endpoint.
-    const saveGoalConditionalTargets = async (
+    const saveGoalConditionalTargets = useCallback(async (
         item: DashboardItemDto,
         goalConditionalTargets: GoalConditionalTargetDto[],
     ) => {
@@ -175,14 +188,14 @@ export const DashboardProvider: React.FC<{
                 viewId: s.viewId ?? null,
             })),
         });
-    };
+    }, [dashboardId]);
 
-    const createAndPlaceWidget = async (
+    const createAndPlaceWidget = useCallback(async (
         dto: CreateAndPlaceWidgetDto,
         followFilters?: FilterFollowLinks[],
         goalConditionalTargets?: GoalConditionalTargetDto[],
     ) => {
-        const res = await dashboardController.createAndPlaceWidget(dashboardId, dto);
+        const res = await dashboardController.createAndPlaceWidget(dashboardId, dto, activeVariant);
         if (res.data && followFilters?.length) {
             await syncFilterFollows(res.data.id, followFilters);
         }
@@ -191,80 +204,80 @@ export const DashboardProvider: React.FC<{
         }
         await refreshWidgets();
         return res.data;
-    };
+    }, [dashboardId, activeVariant, syncFilterFollows, saveGoalConditionalTargets, refreshWidgets]);
 
-    const addQuickAddItem = async (dto: AddDashboardQuickAddItemDto) => {
-        await dashboardController.addQuickAddItem(dashboardId, dto);
+    const addQuickAddItem = useCallback(async (dto: AddDashboardQuickAddItemDto) => {
+        await dashboardController.addQuickAddItem(dashboardId, dto, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
-    const addFilterItem = async (dto: SaveFilterItemDto) => {
-        await dashboardController.addFilterItem(dashboardId, dto);
+    const addFilterItem = useCallback(async (dto: SaveFilterItemDto) => {
+        await dashboardController.addFilterItem(dashboardId, dto, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
-    const createAndPlaceEntriesWidget = async (
+    const createAndPlaceEntriesWidget = useCallback(async (
         dto: CreateAndPlaceEntriesWidgetDto,
         followFilters?: FilterFollowLinks,
     ) => {
-        const res = await dashboardController.createAndPlaceEntriesWidget(dashboardId, dto);
+        const res = await dashboardController.createAndPlaceEntriesWidget(dashboardId, dto, activeVariant);
         if (res.data && followFilters) {
             await syncFilterFollows(res.data.id, [followFilters]);
         }
         await refreshWidgets();
         return res.data;
-    };
+    }, [dashboardId, activeVariant, syncFilterFollows, refreshWidgets]);
 
-    const addHeaderItem = async (dto: AddDashboardHeaderItemDto) => {
-        await dashboardController.addHeaderItem(dashboardId, dto);
+    const addHeaderItem = useCallback(async (dto: AddDashboardHeaderItemDto) => {
+        await dashboardController.addHeaderItem(dashboardId, dto, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
-    const addDividerItem = async () => {
-        await dashboardController.addDividerItem(dashboardId);
+    const addDividerItem = useCallback(async () => {
+        await dashboardController.addDividerItem(dashboardId, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
-    const addNoteItem = async (dto: AddDashboardNoteItemDto) => {
-        await dashboardController.addNoteItem(dashboardId, dto);
+    const addNoteItem = useCallback(async (dto: AddDashboardNoteItemDto) => {
+        await dashboardController.addNoteItem(dashboardId, dto, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
-    const groupItems = async (itemIds: string[]) => {
+    const groupItems = useCallback(async (itemIds: string[]) => {
         const res = await dashboardController.groupItems(dashboardId, { itemIds });
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
-    const addTabsContainerItem = async () => {
-        await dashboardController.addTabsContainerItem(dashboardId);
+    const addTabsContainerItem = useCallback(async () => {
+        await dashboardController.addTabsContainerItem(dashboardId, activeVariant);
         await refreshWidgets();
-    };
+    }, [dashboardId, activeVariant, refreshWidgets]);
 
     // Removing a tab moves its child widgets to the first remaining tab, so the panel and
     // every child come back recalculated rather than the client guessing what moved.
-    const saveTabsContainer = async (itemId: string, dto: SaveTabsContainerDto) => {
+    const saveTabsContainer = useCallback(async (itemId: string, dto: SaveTabsContainerDto) => {
         const res = await dashboardController.saveTabsContainer(dashboardId, itemId, dto);
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
     // The view a source reads through, a goal's targets and the axis are all recalculated server-side. Only this placement comes back.
-    const updateItem = async (itemId: string, dto: UpdateDashboardItemDto) => {
+    const updateItem = useCallback(async (itemId: string, dto: UpdateDashboardItemDto) => {
         const res = await dashboardController.updateDashboardItem(
             dashboardId,
             itemId,
             dto
         );
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
     // A changed column set still changes what the table shows, so the table comes back recomputed.
-    const updateEntriesItem = async (itemId: string, dto: UpdateDashboardEntriesItemDto) => {
+    const updateEntriesItem = useCallback(async (itemId: string, dto: UpdateDashboardEntriesItemDto) => {
         const res = await dashboardController.updateEntriesItem(dashboardId, itemId, dto);
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
     // The widget and every widget its clauses link come back re-filtered, so a filter only redraws what it actually narrows.
-    const setFilterValues = async (
+    const setFilterValues = useCallback(async (
         itemId: string,
         values: Record<string, string | null>
     ) => {
@@ -272,17 +285,17 @@ export const DashboardProvider: React.FC<{
             values,
         });
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
     // Comes back with the widget and every follower it gained or lost -- one that stopped
     // following it has to be redrawn unfiltered.
-    const updateFilterItem = async (itemId: string, dto: SaveFilterItemDto) => {
+    const updateFilterItem = useCallback(async (itemId: string, dto: SaveFilterItemDto) => {
         const res = await dashboardController.updateFilterItem(dashboardId, itemId, dto);
         patchWidgets(res.data);
-    };
+    }, [dashboardId, patchWidgets]);
 
     // Nothing else on the board depends on a text widget's content, so only that item is patched in.
-    const setTextContent = async (itemId: string, text: string) => {
+    const setTextContent = useCallback(async (itemId: string, text: string) => {
         const res = await dashboardController.setTextWidgetContent(dashboardId, itemId, {
             text,
         });
@@ -292,21 +305,46 @@ export const DashboardProvider: React.FC<{
         setWidgets((current) =>
             current.map((widget) => (widget.id === itemId ? { ...widget, config } : widget))
         );
-    };
+    }, [dashboardId]);
 
-    const removeItem = async (itemId: string) => {
+    // Pinning can delete a group it emptied, which a patch can't express, so it refetches.
+    const updateAppearance = useCallback(async (itemId: string, dto: UpdateDashboardItemAppearanceDto) => {
+        const res = await dashboardController.updateItemAppearance(dashboardId, itemId, dto);
+        if (dto.pinned !== undefined) await refreshWidgets();
+        else patchWidgets(res.data);
+    }, [dashboardId, refreshWidgets, patchWidgets]);
+
+    const setVisibility = useCallback(async (
+        itemId: string,
+        variant: LayoutVariant,
+        visible: boolean,
+    ) => {
+        const res = await dashboardController.setItemVisibility(dashboardId, itemId, {
+            variant,
+            visible,
+        });
+        patchWidgets(res.data);
+    }, [dashboardId, patchWidgets]);
+
+    const removeItem = useCallback(async (itemId: string) => {
         await dashboardController.removeDashboardItem(dashboardId, itemId);
         await refreshWidgets();
-    };
+    }, [dashboardId, refreshWidgets]);
 
     // Kept local rather than re-fetched: re-reading the board would recalculate every chart
     // just to redraw them where they already are. Only the grid actually arranged is touched.
-    const saveLayout = async (
+    const saveLayout = useCallback(async (
         variant: LayoutVariant,
         layout: DashboardLayoutItemDto[]
     ) => {
-        const isMobile = variant === LayoutVariants.Mobile;
-        const key = isMobile ? "mobileLayout" : "layout";
+        // Only the desktop grid nests; the others leave the container tree alone.
+        const isFlat = variant !== LayoutVariants.Desktop;
+        const key =
+            variant === LayoutVariants.Mobile
+                ? "mobileLayout"
+                : variant === LayoutVariants.Tablet
+                  ? "tabletLayout"
+                  : "layout";
 
         setWidgets((current) =>
             current.map((widget) => {
@@ -315,11 +353,10 @@ export const DashboardProvider: React.FC<{
 
                 return {
                     ...widget,
-                    // Only the wide grid nests, so a mobile save leaves the desktop container alone.
-                    parentItemId: isMobile
+                    parentItemId: isFlat
                         ? widget.parentItemId
                         : (placement.parentItemId ?? undefined),
-                    parentTabId: isMobile
+                    parentTabId: isFlat
                         ? widget.parentTabId
                         : (placement.parentTabId ?? undefined),
                     [key]: {
@@ -337,12 +374,12 @@ export const DashboardProvider: React.FC<{
             variant,
             items: layout,
         });
-    };
+    }, [dashboardId]);
 
     // Reconciles an existing group's membership to exactly `memberIds`: added widgets are
     // tagged with the group, dropped ones are cleared -- everyone keeps their own x/y/w/h,
     // the same layout-save path a normal drag commits through, just batched into one call.
-    const updateGroupMembers = async (groupId: string, memberIds: string[]) => {
+    const updateGroupMembers = useCallback(async (groupId: string, memberIds: string[]) => {
         const wantSet = new Set(memberIds);
         const currentMembers = widgets.filter((w) => w.parentItemId === groupId);
         const currentIds = new Set(currentMembers.map((w) => w.id));
@@ -363,35 +400,72 @@ export const DashboardProvider: React.FC<{
         }));
         if (items.length === 0) return;
         await saveLayout(LayoutVariants.Desktop, items);
-    };
+    }, [widgets, saveLayout]);
+
+    const value = useMemo<DashboardContextType>(
+        () => ({
+            dashboardId,
+            widgets,
+            isLoading,
+            refreshWidgets,
+            activeVariant,
+            setActiveVariant,
+            setVisibility,
+            createAndPlaceWidget,
+            addQuickAddItem,
+            addFilterItem,
+            createAndPlaceEntriesWidget,
+            addHeaderItem,
+            addDividerItem,
+            addNoteItem,
+            groupItems,
+            addTabsContainerItem,
+            saveTabsContainer,
+            updateItem,
+            updateEntriesItem,
+            setFilterValues,
+            updateFilterItem,
+            syncFilterFollows,
+            setTextContent,
+            updateAppearance,
+            removeItem,
+            saveLayout,
+            updateGroupMembers,
+        }),
+        [
+            dashboardId,
+            widgets,
+            isLoading,
+            refreshWidgets,
+            activeVariant,
+            setActiveVariant,
+            setVisibility,
+            createAndPlaceWidget,
+            addQuickAddItem,
+            addFilterItem,
+            createAndPlaceEntriesWidget,
+            addHeaderItem,
+            addDividerItem,
+            addNoteItem,
+            groupItems,
+            addTabsContainerItem,
+            saveTabsContainer,
+            updateItem,
+            updateEntriesItem,
+            setFilterValues,
+            updateFilterItem,
+            syncFilterFollows,
+            setTextContent,
+            updateAppearance,
+            removeItem,
+            saveLayout,
+            updateGroupMembers,
+        ],
+    );
 
     return (
         <DashboardContext.Provider
-            value={{
-                dashboardId,
-                widgets,
-                isLoading,
-                refreshWidgets,
-                createAndPlaceWidget,
-                addQuickAddItem,
-                addFilterItem,
-                createAndPlaceEntriesWidget,
-                addHeaderItem,
-                addDividerItem,
-                addNoteItem,
-                groupItems,
-                addTabsContainerItem,
-                saveTabsContainer,
-                updateItem,
-                updateEntriesItem,
-                setFilterValues,
-                updateFilterItem,
-                syncFilterFollows,
-                setTextContent,
-                removeItem,
-                saveLayout,
-                updateGroupMembers,
-            }}
+            value={value}
         >
             {children}
         </DashboardContext.Provider>

@@ -6,6 +6,7 @@ import {
 import { WidgetShell } from "../../analytics/components/WidgetShell";
 import { renderValue } from "../../../shared/utils/formatters/ValueRenderer";
 import { EntriesWidgetDto } from "../types/DashboardDto";
+import { useAutoHeight } from "./autoHeight";
 
 interface Props {
     widgetId: string;
@@ -29,6 +30,7 @@ export function EntriesWidgetCard({
     onEdit,
 }: Props) {
     const layout = useCardLayout(true);
+    const { bodyRef, contentRef } = useAutoHeight();
 
     const columns = entriesWidget?.columns ?? [];
     const entries = entriesWidget?.entries ?? [];
@@ -54,12 +56,14 @@ export function EntriesWidgetCard({
                 </Center>
             ) : (
                 <ScrollArea
+                    ref={bodyRef}
                     style={{
                         ...cardBodyProps(true).style,
                         // Not a drag control, but arrange mode still takes over pointer gestures inside it.
                         pointerEvents: isConfiguring ? "none" : "auto",
                     }}
                 >
+                    <div ref={contentRef}>
                     {entries.length === 0 ? (
                         <Center h="100%">
                             <Text size="sm" c="dimmed">
@@ -114,6 +118,7 @@ export function EntriesWidgetCard({
                             </Table.Tbody>
                         </Table>
                     )}
+                    </div>
                 </ScrollArea>
             )}
         </WidgetShell>

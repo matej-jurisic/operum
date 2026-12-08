@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Group, Modal, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { useMemo, useState } from "react";
 import {
     DashboardItemDisplayMode,
@@ -24,7 +24,9 @@ const MAX_NAME_LENGTH = 100;
     shown when a group is first created -- current members arrive pre-checked, and
     unchecking one leaves it in place on the board rather than deleting it. */
 export function EditGroupModal({ groupId, initialName, widgets, color, onClose }: Props) {
-    const { setTextContent, updateGroupMembers } = useDashboard();
+    const { setTextContent, updateGroupMembers, updateAppearance } = useDashboard();
+    const initialDividers = widgets.find((w) => w.id === groupId)?.dividers ?? false;
+    const [dividers, setDividers] = useState(initialDividers);
     const [name, setName] = useState(initialName);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -38,6 +40,7 @@ export function EditGroupModal({ groupId, initialName, widgets, color, onClose }
     // container itself, and not already tagged onto a different group/tabs container.
     const candidates = widgets.filter(
         (w) =>
+            !w.pinned &&
             w.type !== WidgetTypes.Container &&
             w.type !== WidgetTypes.TabsContainer &&
             w.layout.displayMode !== DashboardItemDisplayMode.Hidden &&
@@ -58,6 +61,7 @@ export function EditGroupModal({ groupId, initialName, widgets, color, onClose }
         try {
             const trimmed = name.trim();
             if (trimmed !== initialName) await setTextContent(groupId, trimmed);
+            if (dividers !== initialDividers) await updateAppearance(groupId, { dividers });
             await updateGroupMembers(groupId, [...selected]);
             onClose();
         } finally {
@@ -75,6 +79,13 @@ export function EditGroupModal({ groupId, initialName, widgets, color, onClose }
                     value={name}
                     onChange={(event) => setName(event.currentTarget.value)}
                     data-autofocus
+                />
+
+                <Switch
+                    label="Dividers between widgets"
+                    color={color}
+                    checked={dividers}
+                    onChange={(event) => setDividers(event.currentTarget.checked)}
                 />
 
                 {candidates.length === 0 ? (

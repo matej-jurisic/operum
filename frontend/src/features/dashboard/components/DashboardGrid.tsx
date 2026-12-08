@@ -1,4 +1,13 @@
-import { ReactNode, useCallback, useMemo, useRef } from "react";
+import {
+  ReactNode,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { MdDragIndicator } from "react-icons/md";
 import { DragDropProvider } from "@dnd-kit/react";
 import {
@@ -10,7 +19,6 @@ import {
   useGridItem,
   useGridPlaceholder,
   useGridResizeHandle,
-  verticalCompactor,
 } from "@snapgridjs/react";
 import {
   DashboardItemDisplayMode,
@@ -29,9 +37,15 @@ import {
   DashboardTileCallbacks,
   ROOT_KEY,
   ROW_HEIGHT,
+  TABLET_PREVIEW_WIDTH,
   VARIANTS,
   compactLayout,
+  compactorFor,
+  distributeEvenly,
+  isShownOn,
   layoutFor,
+  placementOf,
+  rowsForPixels,
   toLayoutDto,
   toLayoutItem,
   variantForWidth,
@@ -45,61 +59,112 @@ interface Props extends DashboardTileCallbacks {
   widgets: DashboardWidgetDto[];
   color: string | undefined;
   isConfiguring: boolean;
-  /** Boxes the board to a phone-width frame so the narrow grid renders and drags save to
-      the Mobile arrangement, whatever the real viewport is. Arrange mode only. */
-  previewMobile?: boolean;
+  /** Widgets stay where they are dropped instead of floating up. */
+  freeLayout: boolean;
+  /** Boxes the board to a device-width frame so that layout renders and drags save to it,
+      whatever the real viewport is. Arrange mode only. */
+  preview?: LayoutVariant | null;
+  /** The layout actually rendered, as the board's width or the preview decides it. */
+  onVariantChange?: (variant: LayoutVariant) => void;
   onLayoutSave: (
     variant: LayoutVariant,
     layout: DashboardLayoutItemDto[],
   ) => void;
 }
 
+interface BoardGridSettings {
+  free: boolean;
+  /** Grid rows for every auto-height widget whose content has been measured. */
+  heights: ReadonlyMap<string, number>;
+}
+
+const BoardGridContext = createContext<BoardGridSettings>({
+  free: false,
+  heights: new Map(),
+});
+
 export function DashboardGrid({
-  widgets,
+  widgets: allWidgets,
   color,
   isConfiguring,
-  previewMobile = false,
+  freeLayout,
+  preview = null,
+  onVariantChange,
   onLayoutSave,
   ...callbacks
 }: Props) {
   // Renders only once `mounted`, so it never lays out at the hook's default width first.
   const { width, containerRef, mounted } = useContainerWidth();
-  const variant = previewMobile
-    ? LayoutVariants.Mobile
-    : variantForWidth(width);
+  // Pinned widgets live in the board toolbar, on no grid.
+  const widgets = useMemo(
+    () => allWidgets.filter((w) => !w.pinned),
+    [allWidgets],
+  );
+  const variant = preview ?? variantForWidth(width);
+
+  useEffect(() => {
+    if (mounted) onVariantChange?.(variant);
+  }, [mounted, variant, onVariantChange]);
+
+  const [contentPx, setContentPx] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
+  const onContentHeight = useCallback((itemId: string, px: number) => {
+    setContentPx((current) =>
+      Math.abs((current.get(itemId) ?? -1) - px) < 1
+        ? current
+        : new Map(current).set(itemId, px),
+    );
+  }, []);
+
+  const settings = useMemo<BoardGridSettings>(() => {
+    const heights = new Map<string, number>();
+    for (const w of widgets) {
+      const px = contentPx.get(w.id);
+      if (w.autoHeight && px !== undefined)
+        heights.set(w.id, rowsForPixels(px, variant));
+    }
+    return { free: freeLayout, heights };
+  }, [widgets, contentPx, variant, freeLayout]);
+
+  const boardProps = {
+    widgets,
+    width,
+    color,
+    isConfiguring,
+    onLayoutSave,
+    ...callbacks,
+    onContentHeight,
+  };
 
   const board = (
     <div ref={containerRef}>
-      {mounted &&
-        (variant === LayoutVariants.Mobile ? (
-          <FlatBoard
-            widgets={widgets}
-            width={width}
-            color={color}
-            isConfiguring={isConfiguring}
-            onLayoutSave={onLayoutSave}
-            {...callbacks}
-          />
-        ) : (
-          <NestedBoard
-            widgets={widgets}
-            width={width}
-            color={color}
-            isConfiguring={isConfiguring}
-            onLayoutSave={onLayoutSave}
-            {...callbacks}
-          />
-        ))}
+      {mounted && (
+        <BoardGridContext.Provider value={settings}>
+          {variant === LayoutVariants.Desktop ? (
+            <NestedBoard {...boardProps} />
+          ) : (
+            <FlatBoard variant={variant} {...boardProps} />
+          )}
+        </BoardGridContext.Provider>
+      )}
     </div>
   );
 
   // The measured element stays padding-free so the width the grid is handed matches what
   // it renders into; the frame carries the border and inset instead.
-  return previewMobile ? (
-    <div className="dashboard-mobile-frame">{board}</div>
-  ) : (
-    board
-  );
+  if (preview === LayoutVariants.Mobile)
+    return <div className="dashboard-mobile-frame">{board}</div>;
+  if (preview === LayoutVariants.Tablet)
+    return (
+      <div
+        className="dashboard-mobile-frame"
+        style={{ maxWidth: TABLET_PREVIEW_WIDTH }}
+      >
+        {board}
+      </div>
+    );
+  return board;
 }
 
 interface BoardProps extends DashboardTileCallbacks {
@@ -113,48 +178,44 @@ interface BoardProps extends DashboardTileCallbacks {
   ) => void;
 }
 
-// -- The narrow grid --------------------------------------------------------------------
-// A phone flattens containers away: every widget sits on one four-column grid in reading
+// -- The narrow grids -------------------------------------------------------------------
+// A tablet or phone flattens containers away: every widget sits on one grid in reading
 // order. A TabsContainer's tab structure has no flat equivalent, so its children just join
 // the flow with no trace of the tabs left. A Container is different: it owns no placement
 // of its own on any grid, so its members already flow here independently via their own
 // mobileLayout -- only the hug shape around them is drawn in, the same grouping tag as desktop.
 
 function FlatBoard({
+  variant,
   widgets,
   width,
   color,
   isConfiguring,
   onLayoutSave,
   ...callbacks
-}: BoardProps) {
-  const config = VARIANTS[LayoutVariants.Mobile];
-  const cols = COLS[LayoutVariants.Mobile];
+}: BoardProps & { variant: LayoutVariant }) {
+  const config = VARIANTS[variant];
+  const cols = COLS[variant];
+  const { free, heights } = useContext(BoardGridContext);
 
-  // Containers and tabs containers are flattened away (children join the flow); Hidden
-  // widgets are dropped (reachable from the board's hidden-widgets list instead).
+  // Containers and tabs containers are flattened away (children join the flow); widgets
+  // not on this layout are dropped.
   const shown = useMemo(
     () =>
       widgets.filter(
         (w) =>
           w.type !== WidgetTypes.Container &&
           w.type !== WidgetTypes.TabsContainer &&
-          w.mobileLayout.displayMode !== DashboardItemDisplayMode.Hidden,
+          isShownOn(w, variant),
       ),
-    [widgets],
+    [widgets, variant],
   );
 
-  // mobileLayout.y is never recompacted server-side when the wide grid's container tree
+  // The stored y is never recompacted server-side when the wide grid's container tree
   // changes, so a widget moved into a container there can leave a hole here. compactLayout closes it.
   const layout = useMemo(
-    () =>
-      compactLayout(
-        shown.map((widget, index) =>
-          toLayoutItem(widget, index, LayoutVariants.Mobile, cols),
-        ),
-        cols,
-      ),
-    [shown, cols],
+    () => layoutFor(shown, variant, cols, free, heights),
+    [shown, variant, cols, free, heights],
   );
 
   const groupIds = useMemo(
@@ -190,8 +251,11 @@ function FlatBoard({
 
   const handleArranged = (newLayout: Layout) => {
     if (!isConfiguring) return;
-    onLayoutSave(LayoutVariants.Mobile, toLayoutDto(newLayout, null));
+    onLayoutSave(variant, toLayoutDto(newLayout, null));
   };
+
+  const distributeGroup = (groupId: string) =>
+    onLayoutSave(variant, toLayoutDto(distributeEvenly(layoutForGroup(groupId)), null));
 
   return (
     <div className="dashboard-root-grid">
@@ -200,7 +264,8 @@ function FlatBoard({
           key={group.id}
           layout={layoutForGroup(group.id)}
           width={width}
-          variant={LayoutVariants.Mobile}
+          variant={variant}
+          showDividers={group.dividers}
         />
       ))}
       <GridLayout
@@ -213,7 +278,7 @@ function FlatBoard({
           margin: config.margin,
           containerPadding: [0, 0],
         }}
-        compactor={verticalCompactor}
+        compactor={compactorFor(free)}
         isDraggable={isConfiguring}
         isResizable={isConfiguring}
         dragConfig={{
@@ -229,8 +294,8 @@ function FlatBoard({
           <div key={widget.id} className="dashboard-widget">
             {isConfiguring && (
               <SizeDebugBadge
-                w={widget.mobileLayout.w}
-                h={widget.mobileLayout.h}
+                w={placementOf(widget, variant).w}
+                h={placementOf(widget, variant).h}
               />
             )}
             {isConfiguring && config.dragHandle && (
@@ -240,7 +305,7 @@ function FlatBoard({
             )}
             <DashboardWidget
               widget={widget}
-              variant={LayoutVariants.Mobile}
+              variant={variant}
               color={color}
               isConfiguring={isConfiguring}
               flat={groupMemberIds.has(widget.id)}
@@ -255,10 +320,11 @@ function FlatBoard({
           group={group}
           layout={layoutForGroup(group.id)}
           width={width}
-          variant={LayoutVariants.Mobile}
+          variant={variant}
           isConfiguring={isConfiguring}
           color={color}
           {...callbacks}
+          onDistributeGroup={distributeGroup}
         />
       ))}
     </div>
@@ -377,9 +443,11 @@ function NestedBoard({
   // isolation (as DASHBOARD_GRID_COLUMNS-wide compaction) would pack them as if nothing
   // else on the board existed, drifting from where BoardSubGrid actually renders them
   // alongside every other top-level widget.
+  const { free, heights } = useContext(BoardGridContext);
   const rootLayout = useMemo(
-    () => layoutFor(topWidgets, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS),
-    [topWidgets],
+    () =>
+      layoutFor(topWidgets, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS, free, heights),
+    [topWidgets, free, heights],
   );
   const rootLayoutById = useMemo(
     () => new Map(rootLayout.map((item) => [item.i, item])),
@@ -497,6 +565,7 @@ function NestedBoard({
             layout={layoutForGroup(group.id)}
             width={width}
             variant={LayoutVariants.Desktop}
+            showDividers={group.dividers}
           />
         ))}
         <BoardSubGrid
@@ -546,6 +615,12 @@ function NestedBoard({
             isConfiguring={isConfiguring}
             color={color}
             {...callbacks}
+            onDistributeGroup={(groupId) =>
+              onLayoutSave(
+                LayoutVariants.Desktop,
+                toLayoutDto(distributeEvenly(layoutForGroup(groupId)), groupId),
+              )
+            }
           />
         ))}
       </div>
@@ -592,14 +667,22 @@ export function BoardSubGrid({
   containerPadding = [0, 0],
   background,
 }: BoardSubGridProps) {
+  const { free, heights } = useContext(BoardGridContext);
   const layout = useMemo(
     () => compactLayout(
       widgets.map((widget, index) =>
-        toLayoutItem(widget, index, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS),
+        toLayoutItem(
+          widget,
+          index,
+          LayoutVariants.Desktop,
+          DASHBOARD_GRID_COLUMNS,
+          heights.get(widget.id),
+        ),
       ),
       DASHBOARD_GRID_COLUMNS,
+      free,
     ),
-    [widgets],
+    [widgets, free, heights],
   );
 
   const { containerProps, group } = useGridContainer({
@@ -613,7 +696,7 @@ export function BoardSubGrid({
       margin,
       containerPadding,
     },
-    compactor: verticalCompactor,
+    compactor: compactorFor(free),
     isDraggable: isConfiguring,
     isResizable: isConfiguring,
     dragConfig: {

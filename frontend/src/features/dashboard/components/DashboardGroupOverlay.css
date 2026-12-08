@@ -19,6 +19,12 @@
     filter: drop-shadow(0 1px 2px rgba(17, 20, 38, 0.06));
 }
 
+.dashboard-group-hug .dashboard-group-divider {
+    stroke: var(--mantine-color-default-border);
+    stroke-width: 1px;
+    shape-rendering: crispEdges;
+}
+
 /* Floats above the group's top-left corner instead of reserving in-flow space: a group's
    members keep their own root-grid positions regardless of whether a header is shown.
    translateY sits it entirely above the hug shape's top edge (its `top` is the shape's own

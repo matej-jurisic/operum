@@ -8,6 +8,7 @@ import {
 import { WidgetShell } from "../../analytics/components/WidgetShell";
 import { useDashboard } from "../context/DashboardContext";
 import { TextWidgetConfig } from "../types/DashboardDto";
+import { useAutoHeight } from "./autoHeight";
 
 // Kept in step with DataLimits.MaxNoteTextLength on the backend, same as EditTextWidgetModal.
 const MAX_LENGTH = 500;
@@ -34,6 +35,7 @@ export function NoteWidgetCard({
     onEdit,
 }: Props) {
     const layout = useCardLayout(true);
+    const { bodyRef, contentRef } = useAutoHeight();
     const { setTextContent } = useDashboard();
 
     const text = config?.text ?? "";
@@ -118,12 +120,14 @@ export function NoteWidgetCard({
             }
         >
             <ScrollArea
+                ref={bodyRef}
                 style={{
                     ...cardBodyProps(true).style,
                     // Not a drag control, but arrange mode still takes over pointer gestures inside it.
                     pointerEvents: isConfiguring ? "none" : "auto",
                 }}
             >
+                <div ref={contentRef}>
                 {isEditing ? (
                     <Textarea
                         ref={fieldRef}
@@ -167,6 +171,7 @@ export function NoteWidgetCard({
                                 : "Empty note. Click to add text.")}
                     </Text>
                 )}
+                </div>
             </ScrollArea>
         </WidgetShell>
     );

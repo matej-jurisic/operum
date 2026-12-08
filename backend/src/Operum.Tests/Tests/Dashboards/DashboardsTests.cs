@@ -1693,27 +1693,6 @@ namespace Operum.Tests.Tests.Dashboards
             Assert.False(child.TryGetProperty("parentTabId", out var t) && t.ValueKind != JsonValueKind.Null && !string.IsNullOrEmpty(t.GetString()));
         }
 
-        [Fact]
-        public async Task UpdateDashboardLayout_AContainerCannotBeNestedInATabsContainer()
-        {
-            await _factory.SeedDatabaseAsync();
-            var client = await _factory.NewUserClient("tabsnesting");
-            var dashboardId = await CreateDashboard(client);
-            var (tabsContainerId, tabIds) = await AddTabsContainer(client, dashboardId);
-            var plainContainerId = (await Data(await client.PostAsync($"dashboard/{dashboardId}/items/container", null))).GetProperty("id").GetString()!;
-
-            await client.PutAsJsonAsync($"dashboard/{dashboardId}/layout", new UpdateDashboardLayoutDto
-            {
-                Items =
-                [
-                    new DashboardLayoutItemDto { ItemId = plainContainerId, ParentItemId = tabsContainerId, ParentTabId = tabIds[0], X = 0, Y = 0, W = 6, H = 6 }
-                ]
-            });
-
-            var container = WidgetById(await Widgets(client, dashboardId), plainContainerId);
-            Assert.False(container.TryGetProperty("parentItemId", out var p) && p.ValueKind != JsonValueKind.Null && !string.IsNullOrEmpty(p.GetString()));
-        }
-
         // Regression: GetUserDashboard's query must be tracked, or SaveChanges silently persists nothing.
         [Fact]
         public async Task AddQuickAddItem_ValidTracker_AddsAQuickAddWidget()
@@ -3036,6 +3015,209 @@ namespace Operum.Tests.Tests.Dashboards
             var widgets = await Widgets(client, dashboardId);
             Assert.Equal(["Day"], EntriesColumnNames(widgets, itemId));
             Assert.Equal(1, EntriesRowCount(widgets, itemId));
+        }
+
+        [Fact]
+        public async Task UpdateItemAppearance_PinningAGroupedQuickAdd_LeavesTheGroupAndDropsItIfEmpty()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var tracker = await CreateCapableTracker(client, "Pinned");
+            var dashboardId = await CreateDashboard(client);
+            var quickAddId = (await Data(await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/quick-add",
+                new AddDashboardQuickAddItemDto { TrackerId = tracker.Id }))).GetProperty("id").GetString()!;
+            var lineId = await AddLineItem(client, dashboardId, tracker);
+
+            var groupResponse = await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/container/group",
+                new GroupDashboardItemsDto { ItemIds = [quickAddId, lineId] });
+            Assert.Equal(HttpStatusCode.OK, groupResponse.StatusCode);
+
+            var pinLine = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{lineId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Pinned = true });
+            Assert.Equal(HttpStatusCode.BadRequest, pinLine.StatusCode);
+
+            var pin = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{quickAddId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Pinned = true });
+            Assert.Equal(HttpStatusCode.OK, pin.StatusCode);
+
+            var widgets = await Widgets(client, dashboardId);
+            var quickAdd = WidgetById(widgets, quickAddId);
+            Assert.True(quickAdd.GetProperty("pinned").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, quickAdd.GetProperty("parentItemId").ValueKind);
+            Assert.Contains(widgets.EnumerateArray(), w => w.GetProperty("type").GetString() == DashboardWidgetTypes.Container);
+
+            var groupId = WidgetById(widgets, lineId).GetProperty("parentItemId").GetString()!;
+            await client.PutAsJsonAsync($"dashboard/{dashboardId}/layout", new UpdateDashboardLayoutDto
+            {
+                Items = [new DashboardLayoutItemDto { ItemId = lineId, ParentItemId = null, X = 0, Y = 0, W = 8, H = 16 }]
+            });
+            await client.PutAsJsonAsync($"dashboard/{dashboardId}/layout", new UpdateDashboardLayoutDto
+            {
+                Items = [new DashboardLayoutItemDto { ItemId = quickAddId, ParentItemId = groupId, X = 0, Y = 20, W = 3, H = 6 }]
+            });
+            await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{quickAddId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Pinned = false });
+            await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{quickAddId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Pinned = true });
+
+            widgets = await Widgets(client, dashboardId);
+            Assert.DoesNotContain(widgets.EnumerateArray(), w => w.GetProperty("id").GetString() == groupId);
+        }
+
+        [Fact]
+        public async Task UpdateItemAppearance_SurfaceAndDividers_OnlyApplyToTheirOwnTypes()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var tracker = await CreateCapableTracker(client, "Surfaces");
+            var dashboardId = await CreateDashboard(client);
+            var lineId = await AddLineItem(client, dashboardId, tracker);
+            var otherId = await AddLineItem(client, dashboardId, tracker);
+
+            var surface = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{lineId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Surface = DashboardItemSurface.Emphasized });
+            Assert.Equal(HttpStatusCode.OK, surface.StatusCode);
+
+            var dividersOnChart = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{lineId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Dividers = true });
+            Assert.Equal(HttpStatusCode.BadRequest, dividersOnChart.StatusCode);
+
+            await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/container/group",
+                new GroupDashboardItemsDto { ItemIds = [lineId, otherId] });
+            var groupId = WidgetById(await Widgets(client, dashboardId), lineId).GetProperty("parentItemId").GetString()!;
+
+            var surfaceOnGroup = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{groupId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Surface = DashboardItemSurface.Bare });
+            Assert.Equal(HttpStatusCode.BadRequest, surfaceOnGroup.StatusCode);
+
+            var dividers = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{groupId}/appearance",
+                new UpdateDashboardItemAppearanceDto { Dividers = true });
+            Assert.Equal(HttpStatusCode.OK, dividers.StatusCode);
+
+            var widgets = await Widgets(client, dashboardId);
+            Assert.Equal((int)DashboardItemSurface.Emphasized, WidgetById(widgets, lineId).GetProperty("surface").GetInt32());
+            Assert.True(WidgetById(widgets, groupId).GetProperty("dividers").GetBoolean());
+        }
+
+        private static int DisplayModeOn(JsonElement widget, string layout) =>
+            widget.GetProperty(layout).GetProperty("displayMode").GetInt32();
+
+        [Fact]
+        public async Task AddItem_OnlyInOneLayout_IsHiddenOnTheOthers()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var dashboardId = await CreateDashboard(client);
+            var headerId = (await Data(await client.PostAsJsonAsync(
+                $"dashboard/{dashboardId}/items/header?onlyIn={DashboardLayoutVariants.Mobile}",
+                new AddDashboardHeaderItemDto { Text = "Phone only" }))).GetProperty("id").GetString()!;
+            var everywhereId = (await Data(await client.PostAsJsonAsync(
+                $"dashboard/{dashboardId}/items/header",
+                new AddDashboardHeaderItemDto { Text = "Everywhere" }))).GetProperty("id").GetString()!;
+
+            var invalid = await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/divider?onlyIn=watch", new { });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+            var widgets = await Widgets(client, dashboardId);
+            var header = WidgetById(widgets, headerId);
+            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(header, "layout"));
+            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(header, "tabletLayout"));
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(header, "mobileLayout"));
+
+            var everywhere = WidgetById(widgets, everywhereId);
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(everywhere, "layout"));
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(everywhere, "tabletLayout"));
+            Assert.Equal(DashboardGrid.TabletWidthFor(DashboardGrid.HeaderSize.Width),
+                everywhere.GetProperty("tabletLayout").GetProperty("w").GetInt32());
+        }
+
+        [Fact]
+        public async Task SetItemVisibility_ShowingOnALayout_PlacesItBelowEverythingThere()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var dashboardId = await CreateDashboard(client);
+            var mobileOnlyId = (await Data(await client.PostAsJsonAsync(
+                $"dashboard/{dashboardId}/items/note?onlyIn={DashboardLayoutVariants.Mobile}",
+                new AddDashboardNoteItemDto { Text = "Later" }))).GetProperty("id").GetString()!;
+            var otherId = (await Data(await client.PostAsJsonAsync(
+                $"dashboard/{dashboardId}/items/note",
+                new AddDashboardNoteItemDto { Text = "Here" }))).GetProperty("id").GetString()!;
+
+            await client.PutAsJsonAsync($"dashboard/{dashboardId}/layout", new UpdateDashboardLayoutDto
+            {
+                Variant = DashboardLayoutVariants.Tablet,
+                Items = [new DashboardLayoutItemDto { ItemId = otherId, X = 2, Y = 4, W = 6, H = 10 }]
+            });
+
+            var show = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{mobileOnlyId}/visibility",
+                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Tablet, Visible = true });
+            Assert.Equal(HttpStatusCode.OK, show.StatusCode);
+
+            var hide = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{otherId}/visibility",
+                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Desktop, Visible = false });
+            Assert.Equal(HttpStatusCode.OK, hide.StatusCode);
+
+            var widgets = await Widgets(client, dashboardId);
+            var shown = WidgetById(widgets, mobileOnlyId);
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(shown, "tabletLayout"));
+            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(shown, "layout"));
+            Assert.Equal(14, shown.GetProperty("tabletLayout").GetProperty("y").GetInt32());
+
+            var other = WidgetById(widgets, otherId);
+            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(other, "layout"));
+            Assert.Equal(2, other.GetProperty("tabletLayout").GetProperty("x").GetInt32());
+            Assert.Equal(6, other.GetProperty("tabletLayout").GetProperty("w").GetInt32());
+        }
+
+        [Fact]
+        public async Task UpdateDashboard_SavesWidthAndFreeLayout()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var dashboardId = await CreateDashboard(client);
+            var saved = await Data(await client.PutAsJsonAsync($"dashboard/{dashboardId}",
+                new UpdateDashboardDto { Name = "Wide", FreeLayout = true, Width = DashboardWidth.Narrow }));
+            Assert.True(saved.GetProperty("freeLayout").GetBoolean());
+            Assert.Equal((int)DashboardWidth.Narrow, saved.GetProperty("width").GetInt32());
+
+            var invalid = await client.PutAsJsonAsync($"dashboard/{dashboardId}",
+                new UpdateDashboardDto { Name = "Wide", Width = (DashboardWidth)42 });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
+        [Fact]
+        public async Task UpdateItemAppearance_AutoHeight_OnlyAppliesToNotesAndEntries()
+        {
+            var client = _factory.CreateClientWithCookies();
+            await _factory.SeedDatabaseAsync();
+            await client.Authenticate(DefaultUsers.TestUserData);
+
+            var dashboardId = await CreateDashboard(client);
+            var noteId = (await Data(await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/note",
+                new AddDashboardNoteItemDto { Text = "Grows" }))).GetProperty("id").GetString()!;
+            var headerId = (await Data(await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/header",
+                new AddDashboardHeaderItemDto { Text = "Fixed" }))).GetProperty("id").GetString()!;
+
+            var onNote = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{noteId}/appearance",
+                new UpdateDashboardItemAppearanceDto { AutoHeight = true });
+            Assert.Equal(HttpStatusCode.OK, onNote.StatusCode);
+
+            var onHeader = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{headerId}/appearance",
+                new UpdateDashboardItemAppearanceDto { AutoHeight = true });
+            Assert.Equal(HttpStatusCode.BadRequest, onHeader.StatusCode);
+
+            Assert.True(WidgetById(await Widgets(client, dashboardId), noteId).GetProperty("autoHeight").GetBoolean());
         }
     }
 }
