@@ -9,6 +9,7 @@ namespace Operum.Model.DTOs.Admin
 
     public class AdminTrackerFieldDto
     {
+        public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Type { get; set; } = string.Empty;
         public bool Required { get; set; }

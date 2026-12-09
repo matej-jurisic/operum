@@ -30,6 +30,7 @@ import { CreateFieldDto } from "../types/CreateFieldDto";
 import { FieldDto } from "../types/FieldDto";
 import { UpdateFieldDto } from "../types/UpdateFieldDto";
 import FieldValueInput from "./FieldValueInput";
+import FormulaInput, { FormulaToken } from "./FormulaInput";
 
 /** Mirrors the server's DataTypes.AreCompatible: date/datetime are interchangeable, everything else needs an exact match. */
 function isCompatibleConstantType(constantType: string, fieldType: string): boolean {
@@ -165,6 +166,18 @@ export function FieldFormDialog(props: FieldFormDialogProps) {
                 .filter((f) => !f.isCalculated && f.id !== props.fieldId)
                 .map((f) => ({ value: f.id, label: f.name })),
         [fields, props.fieldId],
+    );
+
+    const formulaTokens = useMemo<FormulaToken[]>(
+        () => [
+            ...fields
+                .filter((f) => f.id !== props.fieldId && f.type !== "reference" && f.type !== "string")
+                .map((f) => ({ name: f.name, type: f.type, kind: "field" as const })),
+            ...constants
+                .filter((c) => c.type !== "string")
+                .map((c) => ({ name: c.name, type: c.type, kind: "constant" as const })),
+        ],
+        [fields, constants, props.fieldId],
     );
 
     const visibilityTargetField = useMemo(
@@ -355,19 +368,13 @@ export function FieldFormDialog(props: FieldFormDialogProps) {
                     )}
 
                     {isCalculated && (
-                        <Stack gap="xs">
-                            <Textarea
-                                label="Formula"
-                                placeholder="{FieldName} * {AnotherField} + 100"
-                                autosize
-                                minRows={2}
-                                maxLength={500}
-                                {...form.getInputProps("formula")}
-                            />
-                            <Text size="xs" c="dimmed">
-                                Reference fields and constants as {"{Name}"}, with + - * / %. Timespans also take {"{Name.hours}"}, {"{Name.minutes}"} and {"{Name.seconds}"}. Subtracting two dates gives seconds.
-                            </Text>
-                        </Stack>
+                        <FormulaInput
+                            value={form.values.formula ?? ""}
+                            onChange={(v) => form.setFieldValue("formula", v)}
+                            error={form.errors.formula}
+                            maxLength={500}
+                            tokens={formulaTokens}
+                        />
                     )}
 
                     {canHaveDefault && (

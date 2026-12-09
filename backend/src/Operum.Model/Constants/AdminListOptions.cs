@@ -33,5 +33,12 @@ namespace Operum.Model.Constants
             public const string Entries = "entries";
             public const string Updated = "updated";
         }
+    
+        public static class DashboardListSorts
+        {
+            public const string Name = "name";
+            public const string Owner = "owner";
+            public const string Widgets = "widgets";
+        }
     }
 }

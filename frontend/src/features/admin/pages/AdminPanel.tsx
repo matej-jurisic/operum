@@ -8,12 +8,13 @@ import {
 } from "@mantine/core";
 import { useDocumentTitle } from "../../../shared/hooks/useDocumentTitle";
 import { useMediaQuery } from "@mantine/hooks";
-import { CiAlignBottom, CiBoxList, CiUser } from "react-icons/ci";
+import { CiAlignBottom, CiBoxList, CiGrid41, CiUser } from "react-icons/ci";
 import { PiDatabaseThin } from "react-icons/pi";
 import { useLocation, useNavigate } from "react-router-dom";
 import SidebarBurger from "../../../shared/components/navigation/SidebarBurger";
 import Trackers from "../../trackers/components/Trackers";
 import Users from "../../users/components/Users";
+import AdminDashboards from "../components/AdminDashboards";
 import AdminStats from "../components/AdminStats";
 import AdminTrackers from "../components/AdminTrackers";
 
@@ -75,6 +76,17 @@ export default function AdminPanel() {
                                     "Trackers"}
                             </Tabs.Tab>
                             <Tabs.Tab
+                                value="dashboards"
+                                leftSection={
+                                    isMobile ? (
+                                        <CiGrid41 size={20} />
+                                    ) : undefined
+                                }
+                            >
+                                {(!isMobile || currentTab === "dashboards") &&
+                                    "Dashboards"}
+                            </Tabs.Tab>
+                            <Tabs.Tab
                                 value="templates"
                                 leftSection={
                                     isMobile ? (
@@ -103,6 +115,9 @@ export default function AdminPanel() {
                             </Tabs.Panel>
                             <Tabs.Panel value="trackers" h="100%">
                                 <AdminTrackers />
+                            </Tabs.Panel>
+                            <Tabs.Panel value="dashboards" h="100%">
+                                <AdminDashboards />
                             </Tabs.Panel>
                             <Tabs.Panel value="templates" h="100%">
                                 <Trackers isTemplates />

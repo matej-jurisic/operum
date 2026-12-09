@@ -1,6 +1,6 @@
 import { Checkbox, Group, ScrollArea, Stack, Text, ThemeIcon } from "@mantine/core";
 import { DashboardWidgetDto } from "../types/DashboardDto";
-import { widgetIcon, widgetLabel } from "./widgetLabel";
+import { widgetDetail, widgetIcon, widgetLabel } from "./widgetLabel";
 
 interface Props {
     widgets: DashboardWidgetDto[];
@@ -27,12 +27,21 @@ export function WidgetChecklist({ widgets, color, selected, onToggle }: Props) {
                         >
                             <Group gap="sm" wrap="nowrap">
                                 <Checkbox.Indicator />
-                                <ThemeIcon variant="light" color={color} radius="md">
+                                <ThemeIcon
+                                    variant="light"
+                                    color={widget.color ?? widget.trackerColor ?? color}
+                                    radius="md"
+                                >
                                     <Icon size={16} />
                                 </ThemeIcon>
-                                <Text size="sm" fw={500} lineClamp={1}>
-                                    {widgetLabel(widget)}
-                                </Text>
+                                <Stack gap={0} style={{ minWidth: 0 }}>
+                                    <Text size="sm" fw={500} lineClamp={1}>
+                                        {widgetLabel(widget)}
+                                    </Text>
+                                    <Text size="xs" c="dimmed" lineClamp={1}>
+                                        {widgetDetail(widget)}
+                                    </Text>
+                                </Stack>
                             </Group>
                         </Checkbox.Card>
                     );

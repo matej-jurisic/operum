@@ -105,7 +105,9 @@ export function QuickAddWidgetCard({
           variant="light"
           radius="md"
           size="sm"
-          disabled={isConfiguring || !tracker}
+          disabled={!tracker}
+          tabIndex={isConfiguring ? -1 : undefined}
+          style={isConfiguring ? { pointerEvents: "none" } : undefined}
           leftSection={
             tracker && createElement(resolveTrackerIcon(tracker.icon), { size: 16 })
           }

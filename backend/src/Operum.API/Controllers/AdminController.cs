@@ -35,6 +35,24 @@ namespace Operum.API.Controllers
             return GetApiResponse(await adminService.GetTracker(id));
         }
 
+        [HttpGet("trackers/{id}/entries")]
+        public async Task<IActionResult> GetTrackerEntries([FromRoute] string id, [FromQuery] AdminListQueryDto query)
+        {
+            return GetApiResponse(await adminService.GetTrackerEntries(id, query));
+        }
+
+        [HttpGet("dashboards")]
+        public async Task<IActionResult> GetDashboards([FromQuery] AdminListQueryDto query)
+        {
+            return GetApiResponse(await adminService.GetDashboards(query));
+        }
+
+        [HttpGet("dashboards/{id}")]
+        public async Task<IActionResult> GetDashboard([FromRoute] string id)
+        {
+            return GetApiResponse(await adminService.GetDashboard(id));
+        }
+
         [HttpDelete("trackers/{id}")]
         public async Task<IActionResult> DeleteTracker([FromRoute] string id)
         {

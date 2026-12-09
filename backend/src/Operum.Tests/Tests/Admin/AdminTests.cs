@@ -1,6 +1,7 @@
 using Operum.Model.Constants;
 using Operum.Model.Constants.Fields;
 using Operum.Model.DTOs.Admin.Requests;
+using Operum.Model.DTOs.Dashboard.Requests;
 using Operum.Model.DTOs.Trackers.Requests;
 using Operum.Tests.Util;
 using System.Net;
@@ -176,6 +177,46 @@ namespace Operum.Tests.Tests.Admin
         }
 
         [Fact]
+        public async Task GetTrackerEntries_ReturnsAnotherUsersEntriesNewestFirst()
+        {
+            var admin = await AdminClient();
+            var owner = await _factory.NewUserClient("entriesowner");
+            var trackerId = await TestApi.CreateTracker(owner, "Private");
+            await TestApi.CreateField(owner, trackerId, "Note", DataTypes.String);
+            await TestApi.CreateEntry(owner, trackerId, new() { ["Note"] = "first" });
+            await TestApi.CreateEntry(owner, trackerId, new() { ["Note"] = "second" });
+
+            var page = await TestApi.Data(await admin.GetAsync($"admin/trackers/{trackerId}/entries?pageSize=1"));
+
+            var entry = Assert.Single(Items(page));
+            Assert.Equal(2, page.GetProperty("totalCount").GetInt32());
+            Assert.Equal("second", entry.GetProperty("fieldValues")[0].GetProperty("value").GetString());
+        }
+
+        [Fact]
+        public async Task GetDashboards_SearchMatchesTheOwnerAndDetailsListWidgets()
+        {
+            var admin = await AdminClient();
+            var (owner, ownerName) = await _factory.AuthenticatedClientForNewUser("boardowner");
+            var trackerId = await TestApi.CreateTracker(owner, "Habits");
+            var dashboard = await TestApi.Data(await owner.PostAsJsonAsync("dashboard", new CreateDashboardDto { Name = "Daily" }));
+            var dashboardId = dashboard.GetProperty("id").GetString()!;
+            await TestApi.Data(await owner.PostAsJsonAsync($"dashboard/{dashboardId}/items/quick-add",
+                new AddDashboardQuickAddItemDto { TrackerId = trackerId }));
+
+            var page = await TestApi.Data(await admin.GetAsync($"admin/dashboards?search={ownerName}"));
+
+            var listed = Assert.Single(Items(page));
+            Assert.Equal("Daily", listed.GetProperty("name").GetString());
+            Assert.Equal(1, listed.GetProperty("widgetCount").GetInt32());
+
+            var details = await TestApi.Data(await admin.GetAsync($"admin/dashboards/{dashboardId}"));
+            var widget = Assert.Single(details.GetProperty("widgets").EnumerateArray());
+            Assert.Equal(DashboardWidgetTypes.QuickAdd, widget.GetProperty("type").GetString());
+            Assert.Equal(["Habits"], widget.GetProperty("trackers").EnumerateArray().Select(t => t.GetString()));
+        }
+
+        [Fact]
         public async Task AdminTrackerEndpoints_AsANormalUser_ReturnForbidden()
         {
             var client = await _factory.NewUserClient("notadmin");
@@ -183,6 +224,8 @@ namespace Operum.Tests.Tests.Admin
 
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("admin/users")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"admin/trackers/{trackerId}")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync($"admin/trackers/{trackerId}/entries")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("admin/dashboards")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"admin/trackers/{trackerId}")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden,
                 (await client.PostAsJsonAsync($"admin/trackers/{trackerId}/transfer", new TransferTrackerDto { NewOwnerId = "x" })).StatusCode);

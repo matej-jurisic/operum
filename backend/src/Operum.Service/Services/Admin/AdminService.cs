@@ -1,17 +1,21 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using Operum.Model;
 using Operum.Model.Common;
 using Operum.Model.Constants;
 using Operum.Model.DTOs.Admin;
 using Operum.Model.DTOs.Admin.Requests;
+using Operum.Model.DTOs.Dashboard;
+using Operum.Model.DTOs.Entries;
 using Operum.Model.Enums;
 using Operum.Model.Models;
 using Operum.Service.Interfaces;
+using Operum.Service.Mappings.Mapper;
 using static Operum.Model.Constants.AdminListOptions;
 
 namespace Operum.Service.Services.Admin
 {
-    public class AdminService(OperumContext db) : IAdminService
+    public class AdminService(OperumContext db, IMapper mapper) : IAdminService
     {
         public async Task<Result<AdminStatsDto>> GetStats()
         {
@@ -171,6 +175,7 @@ namespace Operum.Service.Services.Admin
                         .OrderBy(f => f.Order)
                         .Select(f => new AdminTrackerFieldDto
                         {
+                            Id = f.Id,
                             Name = f.Name,
                             Type = f.Type,
                             Required = f.Required,
@@ -196,6 +201,152 @@ namespace Operum.Service.Services.Admin
             }
 
             return Result.Success(tracker);
+        }
+
+        public async Task<Result<PagedResult<EntryDto>>> GetTrackerEntries(string id, AdminListQueryDto query)
+        {
+            var (page, pageSize) = Normalize(query);
+
+            if (!await db.Trackers.AnyAsync(t => t.Id == id && t.TrackerTypeId == null))
+            {
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("tracker"));
+            }
+
+            var entriesQuery = db.Entries.Where(e => e.TrackerId == id);
+            var totalCount = await entriesQuery.CountAsync();
+            var entries = await entriesQuery
+                .Include(e => e.FieldValues)
+                .ThenInclude(fv => fv.Field)
+                .OrderByDescending(e => e.CreatedAt)
+                .ThenBy(e => e.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return Result.Success(Paged(mapper.Map<List<Entry>, List<EntryDto>>(entries), totalCount, page, pageSize));
+        }
+
+        public async Task<Result<PagedResult<AdminDashboardDto>>> GetDashboards(AdminListQueryDto query)
+        {
+            var (page, pageSize) = Normalize(query);
+            IQueryable<Dashboard> dashboards = db.Dashboards;
+
+            if (!string.IsNullOrWhiteSpace(query.Search))
+            {
+                var search = query.Search.Trim().ToLower();
+                var upperSearch = search.ToUpper();
+                dashboards = dashboards.Where(d =>
+                    d.Name.ToLower().Contains(search) ||
+                    (d.User.NormalizedUserName != null && d.User.NormalizedUserName.Contains(upperSearch)));
+            }
+
+            var totalCount = await dashboards.CountAsync();
+
+            var ordered = query.Sort switch
+            {
+                DashboardListSorts.Owner => dashboards.OrderBy(d => d.User.UserName).ThenBy(d => d.Name),
+                DashboardListSorts.Widgets => dashboards.OrderByDescending(d => d.Items.Count(i => !ContainerTypes.Contains(i.Type))),
+                _ => dashboards.OrderBy(d => d.Name),
+            };
+
+            var items = await ordered
+                .ThenBy(d => d.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(d => new AdminDashboardDto
+                {
+                    Id = d.Id,
+                    Name = d.Name,
+                    Color = d.Color,
+                    Icon = d.Icon,
+                    OwnerId = d.UserId,
+                    OwnerName = d.User.UserName,
+                    WidgetCount = d.Items.Count(i => !ContainerTypes.Contains(i.Type)),
+                })
+                .ToListAsync();
+
+            return Result.Success(Paged(items, totalCount, page, pageSize));
+        }
+
+        public async Task<Result<AdminDashboardDetailsDto>> GetDashboard(string id)
+        {
+            var dashboard = await db.Dashboards
+                .Include(d => d.User)
+                .Include(d => d.Items).ThenInclude(i => i.Widget!).ThenInclude(w => w.Sources).ThenInclude(s => s.Tracker)
+                .Include(d => d.Items).ThenInclude(i => i.EntriesWidget!).ThenInclude(e => e.Tracker)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(d => d.Id == id);
+
+            if (dashboard == null)
+            {
+                return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
+            }
+
+            var quickAddTrackerIds = dashboard.Items
+                .Where(i => i.Type == DashboardWidgetTypes.QuickAdd)
+                .Select(i => QuickAddTrackerId(i.Config))
+                .OfType<string>()
+                .Distinct()
+                .ToList();
+            var quickAddTrackerNames = await db.Trackers
+                .Where(t => quickAddTrackerIds.Contains(t.Id))
+                .ToDictionaryAsync(t => t.Id, t => t.Name);
+
+            var widgets = dashboard.Items
+                .Where(i => !ContainerTypes.Contains(i.Type))
+                .OrderBy(i => i.Order)
+                .Select(i =>
+                {
+                    var widget = new AdminDashboardWidgetDto { Id = i.Id, Type = i.Type };
+                    switch (i.Type)
+                    {
+                        case DashboardWidgetTypes.Analytic when i.Widget != null:
+                            widget.Name = i.Widget.Name;
+                            widget.ResultType = i.Widget.ResultType;
+                            widget.Trackers = i.Widget.Sources.OrderBy(s => s.Order).Select(s => s.Tracker.Name).Distinct().ToList();
+                            break;
+                        case DashboardWidgetTypes.Entries when i.EntriesWidget != null:
+                            widget.Name = string.IsNullOrEmpty(i.EntriesWidget.Name) ? null : i.EntriesWidget.Name;
+                            widget.Trackers = [i.EntriesWidget.Tracker.Name];
+                            break;
+                        case DashboardWidgetTypes.QuickAdd:
+                            var trackerId = QuickAddTrackerId(i.Config);
+                            if (trackerId != null && quickAddTrackerNames.TryGetValue(trackerId, out var name))
+                                widget.Trackers = [name];
+                            break;
+                    }
+                    return widget;
+                })
+                .ToList();
+
+            return Result.Success(new AdminDashboardDetailsDto
+            {
+                Id = dashboard.Id,
+                Name = dashboard.Name,
+                Color = dashboard.Color,
+                Icon = dashboard.Icon,
+                OwnerId = dashboard.UserId,
+                OwnerName = dashboard.User.UserName,
+                WidgetCount = widgets.Count,
+                Widgets = widgets,
+            });
+        }
+
+        private static readonly JsonSerializerOptions ConfigJsonOptions = new(JsonSerializerDefaults.Web);
+
+        private static readonly string[] ContainerTypes = [DashboardWidgetTypes.Container, DashboardWidgetTypes.TabsContainer];
+
+        private static string? QuickAddTrackerId(string? config)
+        {
+            if (string.IsNullOrEmpty(config)) return null;
+            try
+            {
+                return JsonSerializer.Deserialize<QuickAddWidgetConfigDto>(config, ConfigJsonOptions)?.TrackerId;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         public async Task<Result> DeleteTracker(string id)

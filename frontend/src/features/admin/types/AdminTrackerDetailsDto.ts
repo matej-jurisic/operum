@@ -1,6 +1,7 @@
 import { AdminTrackerDto } from "./AdminTrackerDto";
 
 export interface AdminTrackerFieldDto {
+    id: string;
     name: string;
     type: string;
     required: boolean;

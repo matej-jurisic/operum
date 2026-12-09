@@ -1,7 +1,12 @@
 import api from "../../../shared/api/api";
 import { ApiResponse } from "../../../shared/types/ApiResponse";
 import { PagedResult } from "../../../shared/types/PagedResult";
+import { EntryDto } from "../../entries/types/EntryDto";
 import { AdminListQuery } from "../types/AdminListQuery";
+import {
+    AdminDashboardDetailsDto,
+    AdminDashboardDto,
+} from "../types/AdminDashboardDto";
 import { AdminStatsDto } from "../types/AdminStatsDto";
 import { AdminTrackerDetailsDto } from "../types/AdminTrackerDetailsDto";
 import { AdminTrackerDto } from "../types/AdminTrackerDto";
@@ -35,6 +40,25 @@ export const adminController = {
         id: string,
     ): Promise<ApiResponse<AdminTrackerDetailsDto>> => {
         return await api.get(`/admin/trackers/${id}`);
+    },
+    getTrackerEntries: async (
+        id: string,
+        page: number,
+        pageSize: number,
+    ): Promise<ApiResponse<PagedResult<EntryDto>>> => {
+        return await api.get(
+            `/admin/trackers/${id}/entries?page=${page}&pageSize=${pageSize}`,
+        );
+    },
+    getDashboards: async (
+        query: AdminListQuery,
+    ): Promise<ApiResponse<PagedResult<AdminDashboardDto>>> => {
+        return await api.get(`/admin/dashboards?${toParams(query)}`);
+    },
+    getDashboard: async (
+        id: string,
+    ): Promise<ApiResponse<AdminDashboardDetailsDto>> => {
+        return await api.get(`/admin/dashboards/${id}`);
     },
     deleteTracker: async (id: string): Promise<ApiResponse> => {
         return await api.delete(`/admin/trackers/${id}`);

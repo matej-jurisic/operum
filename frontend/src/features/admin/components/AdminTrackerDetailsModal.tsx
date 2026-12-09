@@ -16,6 +16,7 @@ import { formatRelativeTime } from "../../../shared/utils/formatters/TypeFormatt
 import { trackersController } from "../../trackers/api/trackersController";
 import { adminController } from "../api/adminController";
 import { AdminTrackerDetailsDto } from "../types/AdminTrackerDetailsDto";
+import AdminTrackerEntriesModal from "./AdminTrackerEntriesModal";
 
 interface Props {
     trackerId: string;
@@ -23,7 +24,7 @@ interface Props {
     onChanged: () => void;
 }
 
-type PendingAction = "transfer" | "delete";
+type PendingAction = "transfer" | "delete" | "entries";
 
 const accessOf = (canEditData: boolean, canEditSchema: boolean) =>
     canEditSchema && canEditData
@@ -144,6 +145,15 @@ export default function AdminTrackerDetailsModal(props: Props) {
                             }
                         />
                     </SimpleGrid>
+                    <Group>
+                        <Button
+                            variant="light"
+                            disabled={tracker.entryCount === 0}
+                            onClick={() => setPending("entries")}
+                        >
+                            View entries
+                        </Button>
+                    </Group>
 
                     <Divider label="Fields" labelPosition="left" />
                     {tracker.fields.length === 0 ? (
@@ -152,8 +162,8 @@ export default function AdminTrackerDetailsModal(props: Props) {
                         </Text>
                     ) : (
                         <Stack gap={6}>
-                            {tracker.fields.map((field, i) => (
-                                <Group key={i} gap="xs" wrap="nowrap">
+                            {tracker.fields.map((field) => (
+                                <Group key={field.id} gap="xs" wrap="nowrap">
                                     <Text
                                         size="sm"
                                         flex={1}
@@ -258,6 +268,12 @@ export default function AdminTrackerDetailsModal(props: Props) {
                 </Stack>
             </Modal>
 
+            {pending === "entries" && (
+                <AdminTrackerEntriesModal
+                    tracker={tracker}
+                    onClose={() => setPending(undefined)}
+                />
+            )}
             {pending === "transfer" && (
                 <ConfirmationDialog
                     isOpen

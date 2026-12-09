@@ -10,9 +10,9 @@ interface Props {
     search: string;
     onSearchChange: (value: string) => void;
     searchPlaceholder: string;
-    filter: string;
-    onFilterChange: (value: string) => void;
-    filterOptions: Option[];
+    filter?: string;
+    onFilterChange?: (value: string) => void;
+    filterOptions?: Option[];
     sort: string;
     onSortChange: (value: string) => void;
     sortOptions: Option[];
@@ -29,14 +29,16 @@ export default function AdminListToolbar(props: Props) {
                 value={props.search}
                 onChange={(e) => props.onSearchChange(e.currentTarget.value)}
             />
-            <Select
-                w={180}
-                aria-label="Filter"
-                data={[{ value: "", label: "All" }, ...props.filterOptions]}
-                value={props.filter}
-                onChange={(value) => props.onFilterChange(value ?? "")}
-                allowDeselect={false}
-            />
+            {props.filterOptions && (
+                <Select
+                    w={180}
+                    aria-label="Filter"
+                    data={[{ value: "", label: "All" }, ...props.filterOptions]}
+                    value={props.filter}
+                    onChange={(value) => props.onFilterChange?.(value ?? "")}
+                    allowDeselect={false}
+                />
+            )}
             <Select
                 w={180}
                 aria-label="Sort"
