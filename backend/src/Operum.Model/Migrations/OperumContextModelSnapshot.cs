@@ -787,6 +787,82 @@ namespace Operum.Model.Migrations
                     b.ToTable("IntegrationFieldMappings");
                 });
 
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRule", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FallbackValue")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FieldId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FieldId");
+
+                    b.HasIndex("TargetId", "FieldId")
+                        .IsUnique();
+
+                    b.ToTable("IntegrationFieldRules");
+                });
+
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRuleCase", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RuleId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RuleId");
+
+                    b.ToTable("IntegrationFieldRuleCases");
+                });
+
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRuleFilter", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CaseId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Operator")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Value")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseId");
+
+                    b.ToTable("IntegrationFieldRuleFilters");
+                });
+
             modelBuilder.Entity("Operum.Model.Models.IntegrationTarget", b =>
                 {
                     b.Property<string>("Id")
@@ -1940,6 +2016,47 @@ namespace Operum.Model.Migrations
                     b.Navigation("Target");
                 });
 
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRule", b =>
+                {
+                    b.HasOne("Operum.Model.Models.Field", "Field")
+                        .WithMany()
+                        .HasForeignKey("FieldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Operum.Model.Models.IntegrationTarget", "Target")
+                        .WithMany("Rules")
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Field");
+
+                    b.Navigation("Target");
+                });
+
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRuleCase", b =>
+                {
+                    b.HasOne("Operum.Model.Models.IntegrationFieldRule", "Rule")
+                        .WithMany("Cases")
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Rule");
+                });
+
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRuleFilter", b =>
+                {
+                    b.HasOne("Operum.Model.Models.IntegrationFieldRuleCase", "Case")
+                        .WithMany("Filters")
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Case");
+                });
+
             modelBuilder.Entity("Operum.Model.Models.IntegrationTarget", b =>
                 {
                     b.HasOne("Operum.Model.Models.Integration", "Integration")
@@ -2299,9 +2416,21 @@ namespace Operum.Model.Migrations
                     b.Navigation("Targets");
                 });
 
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRule", b =>
+                {
+                    b.Navigation("Cases");
+                });
+
+            modelBuilder.Entity("Operum.Model.Models.IntegrationFieldRuleCase", b =>
+                {
+                    b.Navigation("Filters");
+                });
+
             modelBuilder.Entity("Operum.Model.Models.IntegrationTarget", b =>
                 {
                     b.Navigation("Mappings");
+
+                    b.Navigation("Rules");
                 });
 
             modelBuilder.Entity("Operum.Model.Models.NotificationCondition", b =>

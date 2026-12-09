@@ -31,6 +31,26 @@ export interface FieldMappingDto {
     skipWhenNull: boolean;
 }
 
+export interface FieldRuleFilterDto {
+    sourceKey: string;
+    operator: string;
+    value?: string | null;
+}
+
+export interface FieldRuleCaseDto {
+    priority: number;
+    value: string;
+    /** All must match. */
+    filters: FieldRuleFilterDto[];
+}
+
+/** Sets a tracker field from conditions on the provider's values; fallbackValue applies when none match. */
+export interface FieldRuleDto {
+    fieldId: string;
+    fallbackValue?: string | null;
+    cases: FieldRuleCaseDto[];
+}
+
 export type SyncStatus = "Never" | "Ok" | "Error";
 export type IntegrationMode = "Pull" | "Push";
 
@@ -52,6 +72,7 @@ export interface IntegrationTargetDto {
     /** Null for a pull target. */
     hasWebhookSecret?: boolean | null;
     mappings: FieldMappingDto[];
+    rules: FieldRuleDto[];
 }
 
 export interface IntegrationDto {

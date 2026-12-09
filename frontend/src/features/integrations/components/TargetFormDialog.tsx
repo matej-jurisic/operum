@@ -25,8 +25,11 @@ import {
     fieldTypesCompatible,
     FieldTypes,
 } from "../../../shared/constants/DataTypes";
+import FieldRulesEditor from "./FieldRulesEditor";
+import { isRuleComplete } from "../utils/fieldRules";
 import {
     FieldMappingDto,
+    FieldRuleDto,
     IntegrationTargetDto,
     ProviderDto,
     SourceFieldDto,
@@ -75,6 +78,7 @@ export default function TargetFormDialog({
     const [mappings, setMappings] = useState<FieldMappingDto[]>(
         target?.mappings ?? [],
     );
+    const [rules, setRules] = useState<FieldRuleDto[]>(target?.rules ?? []);
     const [fields, setFields] = useState<FieldDto[]>([]);
     const [loadingFields, setLoadingFields] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -90,6 +94,7 @@ export default function TargetFormDialog({
             target?.backfillFrom ? new Date(target.backfillFrom) : oneYearAgo(),
         );
         setMappings(target?.mappings ?? []);
+        setRules(target?.rules ?? []);
     }, [opened, target, provider]);
 
     useEffect(() => {
@@ -174,7 +179,10 @@ export default function TargetFormDialog({
 
     // Shared between the mobile and desktop layouts below.
     const rows = useMemo(() => {
-        const mappedFieldIds = new Set(mappings.map((m) => m.fieldId));
+        const mappedFieldIds = new Set([
+            ...mappings.map((m) => m.fieldId),
+            ...rules.map((r) => r.fieldId),
+        ]);
 
         return sourceFields.map((source) => {
             const mapping = mappings.find((m) => m.sourceKey === source.key);
@@ -193,7 +201,12 @@ export default function TargetFormDialog({
 
             return { source, mapping, field, options };
         });
-    }, [sourceFields, mappings, writableFields]);
+    }, [sourceFields, mappings, rules, writableFields]);
+
+    const mappingFieldIds = useMemo(
+        () => new Set(mappings.map((m) => m.fieldId)),
+        [mappings],
+    );
 
     const trackerOptions = navigationStore.trackers.map((t) => ({
         value: t.id,
@@ -201,7 +214,11 @@ export default function TargetFormDialog({
     }));
 
     const canSave =
-        !!trackerId && !!resourceType && mappings.length > 0 && !saving;
+        !!trackerId &&
+        !!resourceType &&
+        mappings.length + rules.length > 0 &&
+        rules.every(isRuleComplete) &&
+        !saving;
 
     const save = async () => {
         setSaving(true);
@@ -213,6 +230,7 @@ export default function TargetFormDialog({
                 ? toDateOnly(backfillFrom)
                 : undefined,
             mappings,
+            rules,
         });
         setSaving(false);
         if (ok) onClose();
@@ -330,6 +348,7 @@ export default function TargetFormDialog({
                                 setTrackerId(value ?? "");
                                 // Field ids belong to the tracker they came from.
                                 setMappings([]);
+                                setRules([]);
                             }}
                             // The server refuses to move a target to a different tracker.
                             disabled={isEdit}
@@ -345,6 +364,7 @@ export default function TargetFormDialog({
                             onChange={(value) => {
                                 setResourceType(value ?? "");
                                 setMappings([]);
+                                setRules([]);
                             }}
                             disabled={isEdit || provider.resources.length <= 1}
                         />
@@ -391,7 +411,8 @@ export default function TargetFormDialog({
                                 variant="light"
                                 color={mappings.length ? "teal" : "gray"}
                             >
-                                {mappings.length}/{writableFields.length} mapped
+                                {mappings.length + rules.length}/
+                                {writableFields.length} mapped
                             </Badge>
                         </Group>
 
@@ -574,6 +595,15 @@ export default function TargetFormDialog({
                                 </Table>
                             </Table.ScrollContainer>
                         )}
+
+                        <FieldRulesEditor
+                            providerName={provider.displayName}
+                            rules={rules}
+                            onChange={setRules}
+                            sourceFields={sourceFields}
+                            writableFields={writableFields}
+                            mappedFieldIds={mappingFieldIds}
+                        />
                     </Stack>
                 )}
 

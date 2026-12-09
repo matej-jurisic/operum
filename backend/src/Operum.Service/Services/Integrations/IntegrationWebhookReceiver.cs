@@ -31,6 +31,9 @@ namespace Operum.Service.Services.Integrations
                 .AsTracking()
                 .Include(t => t.Integration)
                 .Include(t => t.Mappings)
+                .Include(t => t.Rules)
+                    .ThenInclude(r => r.Cases)
+                        .ThenInclude(c => c.Filters)
                 .Include(t => t.Tracker)
                     .ThenInclude(t => t.Owner)
                 .FirstOrDefaultAsync(t => t.WebhookToken == token, ct);
@@ -78,7 +81,8 @@ namespace Operum.Service.Services.Integrations
             var fields = await db.Fields.Where(f => f.TrackerId == target.TrackerId).ToListAsync(ct);
             var timeZone = TimeZoneResolver.FromId(target.Tracker.Owner?.TimeZone);
 
-            var records = SourceRecordProjector.Project(parsed.Data, mappings);
+            var rules = FieldRuleEvaluator.For(target.Rules, provider.Catalog(target.ResourceType), timeZone);
+            var records = SourceRecordProjector.Project(parsed.Data, mappings, rules);
 
             EntryWriteResult written;
             try

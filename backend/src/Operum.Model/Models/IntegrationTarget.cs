@@ -58,5 +58,6 @@ namespace Operum.Model.Models
         public virtual Tracker Tracker { get; set; } = null!;
 
         public virtual List<IntegrationFieldMapping> Mappings { get; set; } = [];
+        public virtual List<IntegrationFieldRule> Rules { get; set; } = [];
     }
 }

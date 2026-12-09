@@ -12,16 +12,23 @@ namespace Operum.Service.Domain.Constants
             IEnumerable<TrackerConstantValueFilter> filters,
             Dictionary<string, FieldValue> fieldValues,
             Dictionary<string, Field> fieldsById,
+            TimeZoneInfo tz) =>
+            Matches(filters.Select(f => (f.FieldId, f.Operator, f.Value)), fieldValues, fieldsById, tz);
+
+        public static bool Matches(
+            IEnumerable<(string FieldId, string Operator, string? Value)> filters,
+            Dictionary<string, FieldValue> fieldValues,
+            Dictionary<string, Field> fieldsById,
             TimeZoneInfo tz)
         {
-            foreach (var filter in filters)
+            foreach (var (fieldId, op, value) in filters)
             {
-                if (!fieldsById.TryGetValue(filter.FieldId, out var field))
+                if (!fieldsById.TryGetValue(fieldId, out var field))
                     return false;
 
                 // A missing value row is treated the same as a row holding null, so "not equals" still matches it.
-                fieldValues.TryGetValue(filter.FieldId, out var fv);
-                if (!MatchesFilter(field.Type.ToLowerInvariant(), fv, filter.Operator, filter.Value, tz))
+                fieldValues.TryGetValue(fieldId, out var fv);
+                if (!MatchesFilter(field.Type.ToLowerInvariant(), fv, op, value, tz))
                     return false;
             }
             return true;

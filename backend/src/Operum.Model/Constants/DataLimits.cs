@@ -10,6 +10,8 @@
         public const int MaxTrackerCount = 30;
         public const int MaxIntegrationCount = 10;
         public const int MaxIntegrationTargetCount = 10;
+        public const int MaxIntegrationRuleCaseCount = 6;
+        public const int MaxIntegrationRuleFilterCount = 6;
         // Shared across both widget kinds (charts + Entries widgets), counted per owner
         // rather than per tracker like the old MaxAnalyticCount it replaced.
         public const int MaxWidgetCount = 100;

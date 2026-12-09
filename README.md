@@ -74,7 +74,7 @@ A scratchpad for calculations that don't need a home on a dashboard. Pick a char
 
 ### Integrations
 
-Pull data in from external services and map their values onto tracker fields. You pick which source field feeds which tracker field, and the type pairing is checked when you save. Imports are read-only and upsert on a provider-stable id, so re-syncing updates rows instead of duplicating them; a missing value is skipped, not written as zero. Re-import from a chosen date at any time to backfill or repair history. Stored credentials are encrypted at rest.
+Pull data in from external services and map their values onto tracker fields. You pick which source field feeds which tracker field, and the type pairing is checked when you save. Imports are read-only and upsert on a provider-stable id, so re-syncing updates rows instead of duplicating them; a missing value is skipped, not written as zero. Re-import from a chosen date at any time to backfill or repair history. Fields the provider doesn't send can be set too, either to a fixed value or from conditions on the values it does send (for example, Remote = Yes when the tags contain "Remote"). Stored credentials are encrypted at rest.
 
 | Provider | Direction | Data |
 |---|---|---|

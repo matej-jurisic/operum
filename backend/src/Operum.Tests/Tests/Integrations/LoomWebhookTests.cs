@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Operum.Model;
+using Operum.Model.Constants;
 using Operum.Model.Constants.Fields;
 using Operum.Model.Constants.Integrations;
 using Operum.Model.DTOs.Fields.Requests;
@@ -35,7 +36,9 @@ namespace Operum.Tests.Tests.Integrations
             return data;
         }
 
-        private async Task<(string TrackerId, string Token, string Secret, Dictionary<string, string> Fields)> Wire(string trackerName)
+        private async Task<(string TrackerId, string Token, string Secret, Dictionary<string, string> Fields)> Wire(
+            string trackerName,
+            Func<HttpClient, string, Task<List<FieldRuleDto>>>? rules = null)
         {
             var client = await _factory.NewUserClient($"lw{Interlocked.Increment(ref _userCounter)}", admin: true);
 
@@ -48,6 +51,8 @@ namespace Operum.Tests.Tests.Integrations
                 new CreateFieldDto { Name = "Duration", Type = DataTypes.TimeSpan });
             await client.PostAsJsonAsync($"trackers/{trackerId}/fields",
                 new CreateFieldDto { Name = "Start", Type = DataTypes.DateTime });
+
+            var extraRules = rules == null ? [] : await rules(client, trackerId);
 
             var fields = (await Data(await client.GetAsync($"trackers/{trackerId}/fields"))).EnumerateArray().ToDictionary(
                 f => f.GetProperty("name").GetString()!,
@@ -68,6 +73,7 @@ namespace Operum.Tests.Tests.Integrations
                         new FieldMappingDto { SourceKey = LoomOccurrenceCatalog.DurationKey, FieldId = fields["Duration"] },
                         new FieldMappingDto { SourceKey = LoomOccurrenceCatalog.StartKey, FieldId = fields["Start"] },
                     ],
+                    Rules = extraRules,
                 }));
 
             var token = target.GetProperty("webhookUrl").GetString()!.Split('/')[^1];
@@ -112,9 +118,9 @@ namespace Operum.Tests.Tests.Integrations
             return await _factory.CreateClient().SendAsync(request);
         }
 
-        private static string Done(string id, string activity = "Running", int minutes = 45) => $$"""
+        private static string Done(string id, string activity = "Running", int minutes = 45, string tags = "") => $$"""
             {"id":"{{id}}","activityId":"a1","title":"{{activity}}","activity":"{{activity}}","label":null,"category":null,
-             "goals":[],"tags":[],"start":"2026-12-01T06:00:00Z","end":null,"isAllDay":false,"durationMinutes":{{minutes}},
+             "goals":[],"tags":[{{tags}}],"start":"2026-12-01T06:00:00Z","end":null,"isAllDay":false,"durationMinutes":{{minutes}},
              "status":"done","subtasksDone":0,"subtasksTotal":0,"completedAt":"2026-12-01T07:00:00Z"}
             """;
 
@@ -188,6 +194,94 @@ namespace Operum.Tests.Tests.Integrations
 
             Assert.True(response.IsSuccessStatusCode);
             Assert.Empty(await StoredEntries(trackerId));
+        }
+
+        private static async Task<List<FieldRuleDto>> WorkLocationRules(HttpClient client, string trackerId)
+        {
+            var remoteId = await TestApi.CreateField(client, trackerId, "Remote", DataTypes.Bool);
+            var interventionsId = await TestApi.CreateField(client, trackerId, "Interventions", DataTypes.Bool, required: true);
+
+            return
+            [
+                new FieldRuleDto
+                {
+                    FieldId = remoteId,
+                    Cases =
+                    [
+                        new FieldRuleCaseDto
+                        {
+                            Priority = 1,
+                            Value = "true",
+                            Filters = [new FieldRuleFilterDto { SourceKey = LoomOccurrenceCatalog.TagsKey, Operator = OperatorTypes.Contains, Value = "Remote" }],
+                        },
+                        new FieldRuleCaseDto
+                        {
+                            Priority = 2,
+                            Value = "false",
+                            Filters = [new FieldRuleFilterDto { SourceKey = LoomOccurrenceCatalog.TagsKey, Operator = OperatorTypes.Contains, Value = "Office" }],
+                        },
+                    ],
+                },
+                new FieldRuleDto { FieldId = interventionsId, FallbackValue = "false" },
+            ];
+        }
+
+        private static bool? Bool(Entry entry, string fieldId) =>
+            entry.FieldValues.SingleOrDefault(fv => fv.FieldId == fieldId)?.BooleanValue;
+
+        [Fact]
+        public async Task Rules_SetFieldsFromTags_AndFixedValues()
+        {
+            var (trackerId, token, secret, fields) = await Wire("Loom rules", WorkLocationRules);
+
+            var response = await Deliver(token, Batch(
+                Done("remote", tags: "\"Deep work\",\"Remote\""),
+                Done("office", tags: "\"Office\""),
+                Done("untagged")), secret);
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var entries = await StoredEntries(trackerId);
+            Assert.Equal(3, entries.Count);
+
+            var remote = entries.Single(e => e.ExternalId == "remote");
+            var office = entries.Single(e => e.ExternalId == "office");
+            var untagged = entries.Single(e => e.ExternalId == "untagged");
+            Assert.True(Bool(remote, fields["Remote"]));
+            Assert.False(Bool(office, fields["Remote"]));
+            Assert.Null(Bool(untagged, fields["Remote"]));
+            Assert.All(entries, e => Assert.False(Bool(e, fields["Interventions"])));
+        }
+
+        [Fact]
+        public async Task Rules_FollowTagChangesOnRedelivery()
+        {
+            var (trackerId, token, secret, fields) = await Wire("Loom rules redelivery", WorkLocationRules);
+
+            await Deliver(token, Batch(Done("o1", tags: "\"Office\"")), secret);
+            await Deliver(token, Batch(Done("o1", tags: "\"Remote\"")), secret);
+
+            var entry = Assert.Single(await StoredEntries(trackerId));
+            Assert.True(Bool(entry, fields["Remote"]));
+        }
+
+        [Fact]
+        public async Task Rules_RoundTripThroughTheApi()
+        {
+            HttpClient? client = null;
+            var (_, _, _, fields) = await Wire("Loom rules roundtrip", (c, trackerId) =>
+            {
+                client = c;
+                return WorkLocationRules(c, trackerId);
+            });
+
+            var integrations = await Data(await client!.GetAsync("integrations"));
+            var target = integrations.EnumerateArray().SelectMany(i => i.GetProperty("targets").EnumerateArray()).Single();
+            var rules = target.GetProperty("rules").EnumerateArray().ToList();
+
+            Assert.Equal(2, rules.Count);
+            var remote = rules.Single(r => r.GetProperty("fieldId").GetString() == fields["Remote"]);
+            Assert.Equal(2, remote.GetProperty("cases").GetArrayLength());
+            Assert.Equal("Remote", remote.GetProperty("cases")[0].GetProperty("filters")[0].GetProperty("value").GetString());
         }
     }
 }

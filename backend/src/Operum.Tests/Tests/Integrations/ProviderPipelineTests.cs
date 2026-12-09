@@ -154,6 +154,109 @@ namespace Operum.Tests.Tests.Integrations
             Assert.Empty(result.ValuesByFieldId);
         }
 
+        private static FieldRuleEvaluator NoteRule(string? fallback = "neither") => new(
+            [new FieldRule("f-string", fallback,
+            [
+                new FieldRuleCase(2, "office", [new FieldRuleFilter("note", OperatorTypes.Contains, "Office")]),
+                new FieldRuleCase(1, "remote", [new FieldRuleFilter("note", OperatorTypes.Contains, "Remote")]),
+            ])],
+            new FakeIntegrationProvider().Catalog(FakeIntegrationProvider.ResourceType),
+            TimeZoneInfo.Utc);
+
+        [Theory]
+        [InlineData("Deep work, Remote", "remote")]
+        [InlineData("Office", "office")]
+        [InlineData("Remote, Office", "remote")]
+        [InlineData("Gym", "neither")]
+        public void Project_Rule_FirstMatchingCaseByPriorityWins_ElseFallback(string note, string expected)
+        {
+            var result = SourceRecordProjector.Project(
+                Upsert("r1", new() { ["note"] = note }), [], NoteRule());
+
+            Assert.Equal(expected, result.ValuesByFieldId["f-string"]);
+        }
+
+        [Fact]
+        public void Project_Rule_NoMatchAndNoFallback_LeavesTheFieldAlone()
+        {
+            var result = SourceRecordProjector.Project(
+                Upsert("r1", new() { ["note"] = "Gym" }), [], NoteRule(fallback: null));
+
+            Assert.Empty(result.ValuesByFieldId);
+        }
+
+        [Fact]
+        public void Project_Rule_WithNoCases_AlwaysWritesItsValue()
+        {
+            var rules = new FieldRuleEvaluator(
+                [new FieldRule("f-number", "0", [])],
+                new FakeIntegrationProvider().Catalog(FakeIntegrationProvider.ResourceType),
+                TimeZoneInfo.Utc);
+
+            var result = SourceRecordProjector.Project(Upsert("r1", new()), [], rules);
+
+            Assert.Equal("0", result.ValuesByFieldId["f-number"]);
+        }
+
+        [Fact]
+        public void Project_Rule_TypedConditionOnANumber()
+        {
+            var rules = new FieldRuleEvaluator(
+                [new FieldRule("f-string", null,
+                    [new FieldRuleCase(1, "big", [new FieldRuleFilter("amount", OperatorTypes.GreaterThan, "100")])])],
+                new FakeIntegrationProvider().Catalog(FakeIntegrationProvider.ResourceType),
+                TimeZoneInfo.Utc);
+
+            Assert.Equal("big", SourceRecordProjector.Project(Upsert("r1", new() { ["amount"] = "250" }), [], rules).ValuesByFieldId["f-string"]);
+            Assert.Empty(SourceRecordProjector.Project(Upsert("r2", new() { ["amount"] = "50" }), [], rules).ValuesByFieldId);
+        }
+
+        private static string? ValidateRules(params FieldRule[] rules) =>
+            MappingValidator.Validate([], new FakeIntegrationProvider().Catalog(FakeIntegrationProvider.ResourceType), TrackerFields(), rules);
+
+        [Fact]
+        public void Validate_Rule_Valid_Passes()
+        {
+            Assert.Null(ValidateRules(
+                new FieldRule("f-number", "0", [new FieldRuleCase(1, "5", [new FieldRuleFilter("note", OperatorTypes.Contains, "x")])]),
+                new FieldRule("f-required", "1", [])));
+        }
+
+        [Fact]
+        public void Validate_Rule_RequiredFieldWithoutFallback_IsRefused()
+        {
+            Assert.NotNull(ValidateRules(
+                new FieldRule("f-required", null, [new FieldRuleCase(1, "5", [new FieldRuleFilter("note", OperatorTypes.Contains, "x")])])));
+        }
+
+        [Fact]
+        public void Validate_Rule_FieldAlsoMapped_IsRefused()
+        {
+            Assert.NotNull(MappingValidator.Validate(
+                [new FieldMapping("amount", "f-number")],
+                new FakeIntegrationProvider().Catalog(FakeIntegrationProvider.ResourceType),
+                TrackerFields(),
+                [new FieldRule("f-number", "0", [])]));
+        }
+
+        [Theory]
+        [InlineData("nope", OperatorTypes.Contains, "x", "5")]
+        [InlineData("note", "Sounds Like", "x", "5")]
+        [InlineData("amount", OperatorTypes.GreaterThan, "lots", "5")]
+        [InlineData("note", OperatorTypes.Contains, "x", "five")]
+        public void Validate_Rule_BadConditionOrValue_IsRefused(string sourceKey, string op, string operand, string value)
+        {
+            Assert.NotNull(ValidateRules(
+                new FieldRule("f-number", null, [new FieldRuleCase(1, value, [new FieldRuleFilter(sourceKey, op, operand)])])));
+        }
+
+        [Fact]
+        public void Validate_Rule_CalculatedOrEmpty_IsRefused()
+        {
+            Assert.NotNull(ValidateRules(new FieldRule("f-calc", "1", [])));
+            Assert.NotNull(ValidateRules(new FieldRule("f-number", null, [])));
+        }
+
         private static List<Field> TrackerFields() =>
         [
             new() { Id = "f-number", Name = "Amount", Type = DataTypes.Number, TrackerId = "t" },

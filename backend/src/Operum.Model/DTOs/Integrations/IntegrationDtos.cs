@@ -84,6 +84,7 @@ namespace Operum.Model.DTOs.Integrations
         public bool? HasWebhookSecret { get; set; }
 
         public List<FieldMappingDto> Mappings { get; set; } = [];
+        public List<FieldRuleDto> Rules { get; set; } = [];
     }
 
     public class FieldMappingDto
@@ -91,6 +92,27 @@ namespace Operum.Model.DTOs.Integrations
         public string SourceKey { get; set; } = string.Empty;
         public string FieldId { get; set; } = string.Empty;
         public bool SkipWhenNull { get; set; } = true;
+    }
+
+    public class FieldRuleDto
+    {
+        public string FieldId { get; set; } = string.Empty;
+        public string? FallbackValue { get; set; }
+        public List<FieldRuleCaseDto> Cases { get; set; } = [];
+    }
+
+    public class FieldRuleCaseDto
+    {
+        public int Priority { get; set; }
+        public string Value { get; set; } = string.Empty;
+        public List<FieldRuleFilterDto> Filters { get; set; } = [];
+    }
+
+    public class FieldRuleFilterDto
+    {
+        public string SourceKey { get; set; } = string.Empty;
+        public string Operator { get; set; } = string.Empty;
+        public string? Value { get; set; }
     }
 
     /// <summary>What a manual or scheduled sync did, echoed back to the caller.</summary>

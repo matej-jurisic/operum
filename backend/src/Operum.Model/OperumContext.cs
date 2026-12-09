@@ -340,6 +340,34 @@ namespace Operum.Model
                 .HasIndex(m => new { m.TargetId, m.FieldId })
                 .IsUnique();
 
+            builder.Entity<IntegrationFieldRule>()
+                .HasOne(r => r.Target)
+                .WithMany(t => t.Rules)
+                .HasForeignKey(r => r.TargetId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IntegrationFieldRule>()
+                .HasOne(r => r.Field)
+                .WithMany()
+                .HasForeignKey(r => r.FieldId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IntegrationFieldRule>()
+                .HasIndex(r => new { r.TargetId, r.FieldId })
+                .IsUnique();
+
+            builder.Entity<IntegrationFieldRuleCase>()
+                .HasOne(c => c.Rule)
+                .WithMany(r => r.Cases)
+                .HasForeignKey(c => c.RuleId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<IntegrationFieldRuleFilter>()
+                .HasOne(f => f.Case)
+                .WithMany(c => c.Filters)
+                .HasForeignKey(f => f.CaseId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             builder.Entity<FieldCorrelationInsight>()
                 .HasOne(i => i.User)
                 .WithMany()
@@ -536,6 +564,9 @@ namespace Operum.Model
         public DbSet<Integration> Integrations { get; set; }
         public DbSet<IntegrationTarget> IntegrationTargets { get; set; }
         public DbSet<IntegrationFieldMapping> IntegrationFieldMappings { get; set; }
+        public DbSet<IntegrationFieldRule> IntegrationFieldRules { get; set; }
+        public DbSet<IntegrationFieldRuleCase> IntegrationFieldRuleCases { get; set; }
+        public DbSet<IntegrationFieldRuleFilter> IntegrationFieldRuleFilters { get; set; }
         public DbSet<FieldCorrelationInsight> FieldCorrelationInsights { get; set; }
     }
 }

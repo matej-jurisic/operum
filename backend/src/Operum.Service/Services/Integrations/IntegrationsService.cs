@@ -59,6 +59,10 @@ namespace Operum.Service.Services.Integrations
                 .Include(i => i.Targets)
                     .ThenInclude(t => t.Mappings)
                 .Include(i => i.Targets)
+                    .ThenInclude(t => t.Rules)
+                        .ThenInclude(r => r.Cases)
+                            .ThenInclude(c => c.Filters)
+                .Include(i => i.Targets)
                     .ThenInclude(t => t.Tracker)
                 .Where(i => i.UserId == userId)
                 .OrderBy(i => i.CreatedAt)
@@ -174,6 +178,7 @@ namespace Operum.Service.Services.Integrations
                     FieldId = m.FieldId,
                     SkipWhenNull = m.SkipWhenNull,
                 })],
+                Rules = [.. dto.Rules.Select(ToEntity)],
             };
 
             string? plaintextSecret = null;
@@ -237,6 +242,14 @@ namespace Operum.Service.Services.Integrations
                 SourceKey = m.SourceKey,
                 FieldId = m.FieldId,
                 SkipWhenNull = m.SkipWhenNull,
+            })];
+
+            db.IntegrationFieldRules.RemoveRange(target.Rules);
+            target.Rules = [.. dto.Rules.Select(r =>
+            {
+                var rule = ToEntity(r);
+                rule.TargetId = target.Id;
+                return rule;
             })];
 
             await db.SaveChangesAsync();
@@ -392,7 +405,8 @@ namespace Operum.Service.Services.Integrations
                 .Select(m => new FieldMapping(m.SourceKey, m.FieldId, m.SkipWhenNull))
                 .ToList();
 
-            var mappingError = MappingValidator.Validate(mappings, provider.Catalog(dto.ResourceType), fields);
+            var mappingError = MappingValidator.Validate(
+                mappings, provider.Catalog(dto.ResourceType), fields, [.. dto.Rules.Select(ToRule)]);
             if (mappingError != null)
                 return Result.Failure(ResultStatusCodes.BadRequest, mappingError);
 
@@ -482,7 +496,12 @@ namespace Operum.Service.Services.Integrations
                 .Include(i => i.Targets)
                     .ThenInclude(t => t.Mappings)
                 .Include(i => i.Targets)
+                    .ThenInclude(t => t.Rules)
+                        .ThenInclude(r => r.Cases)
+                            .ThenInclude(c => c.Filters)
+                .Include(i => i.Targets)
                     .ThenInclude(t => t.Tracker)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(i => i.Id == integrationId && i.UserId == userId);
         }
 
@@ -523,6 +542,54 @@ namespace Operum.Service.Services.Integrations
                 FieldId = m.FieldId,
                 SkipWhenNull = m.SkipWhenNull,
             })],
+            Rules = [.. target.Rules.Select(r => new FieldRuleDto
+            {
+                FieldId = r.FieldId,
+                FallbackValue = r.FallbackValue,
+                Cases = [.. r.Cases.OrderBy(c => c.Priority).Select(c => new FieldRuleCaseDto
+                {
+                    Priority = c.Priority,
+                    Value = c.Value,
+                    Filters = [.. c.Filters.Select(f => new FieldRuleFilterDto
+                    {
+                        SourceKey = f.SourceKey,
+                        Operator = f.Operator,
+                        Value = f.Value,
+                    })],
+                })],
+            })],
         };
+
+        private static FieldRule ToRule(FieldRuleDto dto) => new(
+            dto.FieldId,
+            string.IsNullOrWhiteSpace(dto.FallbackValue) ? null : dto.FallbackValue,
+            [.. dto.Cases.Select(c => new FieldRuleCase(
+                c.Priority,
+                c.Value,
+                [.. c.Filters.Select(f => new FieldRuleFilter(
+                    f.SourceKey,
+                    f.Operator,
+                    string.IsNullOrWhiteSpace(f.Value) ? null : f.Value))]))]);
+
+        private static IntegrationFieldRule ToEntity(FieldRuleDto dto)
+        {
+            var rule = ToRule(dto);
+            return new IntegrationFieldRule
+            {
+                FieldId = rule.FieldId,
+                FallbackValue = rule.FallbackValue,
+                Cases = [.. rule.Cases.Select(c => new IntegrationFieldRuleCase
+                {
+                    Priority = c.Priority,
+                    Value = c.Value,
+                    Filters = [.. c.Filters.Select(f => new IntegrationFieldRuleFilter
+                    {
+                        SourceKey = f.SourceKey,
+                        Operator = f.Operator,
+                        Value = f.Value,
+                    })],
+                })],
+            };
+        }
     }
 }

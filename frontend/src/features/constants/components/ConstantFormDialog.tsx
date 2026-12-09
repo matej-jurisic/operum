@@ -119,7 +119,7 @@ interface ConstantValueInputProps {
     [key: string]: unknown;
 }
 
-function ConstantValueInput({
+export function ConstantValueInput({
     type,
     label,
     description,

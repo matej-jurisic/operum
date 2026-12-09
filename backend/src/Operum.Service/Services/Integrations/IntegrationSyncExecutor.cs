@@ -43,6 +43,9 @@ namespace Operum.Service.Services.Integrations
                 .AsTracking()
                 .Include(t => t.Integration)
                 .Include(t => t.Mappings)
+                .Include(t => t.Rules)
+                    .ThenInclude(r => r.Cases)
+                        .ThenInclude(c => c.Filters)
                 .Include(t => t.Tracker)
                     .ThenInclude(t => t.Owner)
                 .FirstOrDefaultAsync(t => t.Id == targetId, ct);
@@ -71,6 +74,10 @@ namespace Operum.Service.Services.Integrations
                 .AsTracking()
                 .Include(i => i.Targets)
                     .ThenInclude(t => t.Mappings)
+                .Include(i => i.Targets)
+                    .ThenInclude(t => t.Rules)
+                        .ThenInclude(r => r.Cases)
+                            .ThenInclude(c => c.Filters)
                 .Include(i => i.Targets)
                     .ThenInclude(t => t.Tracker)
                         .ThenInclude(t => t.Owner)
@@ -191,6 +198,10 @@ namespace Operum.Service.Services.Integrations
 
             var fields = await db.Fields.Where(f => f.TrackerId == target.TrackerId).ToListAsync(ct);
             var timeZone = TimeZoneResolver.FromId(target.Tracker.Owner?.TimeZone);
+            var rules = FieldRuleEvaluator.For(
+                target.Rules,
+                registry.Get(target.Integration.Provider)?.Catalog(target.ResourceType) ?? [],
+                timeZone);
 
             var totals = EntryWriteResult.Empty;
             var newCursor = target.LastCursor;
@@ -209,7 +220,7 @@ namespace Operum.Service.Services.Integrations
                     if (record.UpdatedAt != null && (newCursor == null || record.UpdatedAt > newCursor))
                         newCursor = record.UpdatedAt;
 
-                    batch.Add(SourceRecordProjector.Project(record, mappings));
+                    batch.Add(SourceRecordProjector.Project(record, mappings, rules));
 
                     if (batch.Count >= BatchSize)
                     {
