@@ -53,9 +53,11 @@ export function EditTextWidgetModal({
     const copy = COPY[kind];
     const singleLine = kind !== "note";
     const trimmed = text.trim();
+    const allowEmpty = kind === "tabsContainer";
+    const canSave = allowEmpty || trimmed.length > 0;
 
     const handleSubmit = async () => {
-        if (!trimmed) return;
+        if (!canSave) return;
 
         setIsSubmitting(true);
         try {
@@ -75,6 +77,7 @@ export function EditTextWidgetModal({
                 {singleLine ? (
                     <TextInput
                         label={copy.label}
+                        description={allowEmpty ? "Leave empty to hide the header." : undefined}
                         placeholder={copy.placeholder}
                         maxLength={maxLength}
                         value={text}
@@ -110,7 +113,7 @@ export function EditTextWidgetModal({
                     <Button
                         color={color}
                         loading={isSubmitting}
-                        disabled={!trimmed}
+                        disabled={!canSave}
                         onClick={handleSubmit}
                     >
                         Save

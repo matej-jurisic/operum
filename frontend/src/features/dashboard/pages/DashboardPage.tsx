@@ -61,8 +61,8 @@ const LAST_BOARD_KEY = "operum.lastBoardId";
 
 const MAX_WIDTH: Record<DashboardWidth, number | undefined> = {
     [DashboardWidth.Full]: undefined,
-    [DashboardWidth.Wide]: 1600,
-    [DashboardWidth.Narrow]: 1200,
+    [DashboardWidth.Wide]: 1400,
+    [DashboardWidth.Narrow]: 1100,
 };
 
 const PREVIEW_OPTIONS = [
@@ -103,7 +103,7 @@ function DashboardContent({
     // Arranges another layout inside a device-width frame while the viewport stays wide.
     // Cleared whenever arrange mode ends so the next session opens on the real layout.
     const [preview, setPreview] = useState<LayoutVariant | null>(null);
-    const [showGroupActions, setShowGroupActions] = useState(true);
+    const [showGroupActions, setShowGroupActions] = useState(false);
     const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
     const [isHiddenOpen, setIsHiddenOpen] = useState(false);
     const [editingItemId, setEditingItemId] = useState<string>();
@@ -162,7 +162,10 @@ function DashboardContent({
     }, [refreshWidgets]);
 
     useEffect(() => {
-        if (!isConfiguring) setPreview(null);
+        if (!isConfiguring) {
+            setPreview(null);
+            setShowGroupActions(false);
+        }
     }, [isConfiguring]);
 
     const color =

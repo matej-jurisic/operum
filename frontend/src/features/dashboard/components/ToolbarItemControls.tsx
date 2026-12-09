@@ -1,4 +1,5 @@
 import { ActionIcon, Group } from "@mantine/core";
+import { CSSProperties } from "react";
 import { MdDelete, MdEdit } from "react-icons/md";
 import { TbPinnedOff } from "react-icons/tb";
 
@@ -13,13 +14,20 @@ interface Props {
 /** Arrange-mode icons for a widget pinned to the board toolbar, overlaid on the item so
     arranging never changes the toolbar's layout. */
 export function ToolbarItemControls({ itemId, color, onEdit, onUnpin, onRemove }: Props) {
+    const tint = color ? `var(--mantine-color-${color}-6)` : "var(--mantine-primary-color-filled)";
+    const buttonStyle = {
+        "--ai-bg": "var(--mantine-color-body)",
+        "--ai-hover": `color-mix(in srgb, ${tint} 12%, var(--mantine-color-body))`,
+    } as CSSProperties;
+
     return (
         <Group gap={4} wrap="nowrap" className="board-toolbar-item-controls">
             {onEdit && (
                 <ActionIcon
                     size="sm"
                     color={color}
-                    variant="subtle"
+                    variant="outline"
+                    style={buttonStyle}
                     aria-label="Edit widget"
                     onClick={() => onEdit(itemId)}
                 >
@@ -30,7 +38,8 @@ export function ToolbarItemControls({ itemId, color, onEdit, onUnpin, onRemove }
                 <ActionIcon
                     size="sm"
                     color={color}
-                    variant="subtle"
+                    variant="outline"
+                    style={buttonStyle}
                     aria-label="Move to board"
                     title="Move to board"
                     onClick={() => onUnpin(itemId)}
@@ -42,7 +51,8 @@ export function ToolbarItemControls({ itemId, color, onEdit, onUnpin, onRemove }
                 <ActionIcon
                     size="sm"
                     color={color}
-                    variant="subtle"
+                    variant="outline"
+                    style={buttonStyle}
                     aria-label="Remove widget"
                     onClick={() => onRemove(itemId)}
                 >

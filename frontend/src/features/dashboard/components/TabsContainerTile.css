@@ -14,10 +14,11 @@
     gap: 6px;
     /* Horizontal inset matches the sub-grid's containerPadding (CONTAINER_PADDING) so the
        title lines up with the first column of widgets below it. */
-    padding: 6px 16px;
-    /* Same reasoning as the plain container header: hold the row at the height its
-       arrange-mode icon buttons need so it doesn't jump as arrange mode toggles. */
-    min-height: calc(1.75rem * var(--mantine-scale) + 12px + 1px);
+    padding: 0 16px;
+    /* Fixed so the chrome stays snap-aligned (see .tabs-container-tabstrip), and tall
+       enough for the arrange-mode icon buttons so it doesn't jump as arrange mode toggles. */
+    height: 36px;
+    flex-shrink: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
     background: var(--mantine-color-default-hover);
 }
@@ -37,7 +38,7 @@
     top: 4px;
     left: 4px;
     z-index: 2;
-    min-height: 0;
+    height: auto;
     width: auto;
     max-width: calc(100% - 8px);
     padding: 4px 6px;
@@ -65,7 +66,12 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
-    padding: 4px 6px;
+    padding: 3px 6px;
+    /* Chrome (2px panel border + this, + 36px header) must be 18n - 32 px so the body
+       matches the sub-grid's height at a snapped panel height. Otherwise it comes up a
+       pixel short and scrolls even though the widgets fit. */
+    min-height: 38px;
+    flex-shrink: 0;
     border-bottom: 1px solid var(--mantine-color-default-border);
 }
 

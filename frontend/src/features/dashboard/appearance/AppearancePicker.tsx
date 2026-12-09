@@ -86,7 +86,7 @@ export function AppearancePicker({ value, color, onChange }: Props) {
                     {active ? "Customize" : "Custom"}
                 </Button>
             </Group>
-            <SimpleGrid cols={3} spacing="xs">
+            <SimpleGrid cols={4} spacing="xs">
                 {APPEARANCE_PRESETS.map((preset) => (
                     <UnstyledButton
                         key={preset.id}

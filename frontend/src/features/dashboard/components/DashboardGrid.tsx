@@ -485,17 +485,46 @@ function NestedBoard({
     () => groupsWithHeaders(groups, childrenByGroup, groupActions),
     [groups, childrenByGroup, groupActions],
   );
-  const rootLayout = useMemo(
-    () =>
-      withGroupHeaders(
-        layoutFor(topWidgets, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS, free, heights),
-        headerGroups,
-        groupHeaderRows(LayoutVariants.Desktop, groupActions),
-        DASHBOARD_GRID_COLUMNS,
-        free,
-      ),
-    [topWidgets, free, heights, headerGroups, groupActions],
-  );
+  // The drop target follows the pointer, so a widget dragged toward a tabs container
+  // would push it away on the root grid before the pointer ever reaches its body. Tabs
+  // containers are pinned (static) from pointerdown, before the drag snapshots the layout,
+  // except the one whose own header or resize handle was pressed.
+  const [pinTabsExcept, setPinTabsExcept] = useState<string | null | undefined>();
+  const onBoardPointerDown = (event: React.PointerEvent) => {
+    if (!isConfiguring || tabsContainerIds.size === 0) return;
+    const target = event.target as Element;
+    const ownHandle =
+      target.closest(".tabs-container-header") ??
+      target.closest(".snapgrid-resize-handle")?.parentElement;
+    const own = ownHandle?.closest(".tabs-container") ?? ownHandle?.querySelector(".tabs-container");
+    setPinTabsExcept(own?.getAttribute("data-tabs-id") ?? null);
+  };
+  useEffect(() => {
+    if (pinTabsExcept === undefined) return;
+    const release = () => setPinTabsExcept(undefined);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+    };
+  }, [pinTabsExcept]);
+
+  const rootLayout = useMemo(() => {
+    const layout = withGroupHeaders(
+      layoutFor(topWidgets, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS, free, heights),
+      headerGroups,
+      groupHeaderRows(LayoutVariants.Desktop, groupActions),
+      DASHBOARD_GRID_COLUMNS,
+      free,
+    );
+    if (pinTabsExcept === undefined) return layout;
+    return layout.map((item) =>
+      tabsContainerIds.has(item.i) && item.i !== pinTabsExcept
+        ? { ...item, static: true }
+        : item,
+    );
+  }, [topWidgets, free, heights, headerGroups, groupActions, pinTabsExcept, tabsContainerIds]);
   const rootLayoutById = useMemo(
     () => new Map(rootLayout.map((item) => [item.i, item])),
     [rootLayout],
@@ -603,7 +632,7 @@ function NestedBoard({
           group overlays position themselves against -- it sizes to exactly the root
           grid's own box (no fixed height), same coordinate space the pixel rects below
           are computed in. */}
-      <div className="dashboard-root-grid">
+      <div className="dashboard-root-grid" onPointerDownCapture={onBoardPointerDown}>
         {/* Painted before the grid's own tiles, so an opaque hug shape sits behind their
             content instead of covering it (DOM order is paint order here). */}
         {groups.map((group) => (

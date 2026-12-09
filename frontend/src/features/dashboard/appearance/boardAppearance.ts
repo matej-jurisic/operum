@@ -46,6 +46,17 @@ export const APPEARANCE_PRESETS: AppearancePreset[] = [
             background: DashboardBackground.Plain,
         },
     },
+    {
+        id: "pastel",
+        name: "Pastel",
+        appearance: {
+            cardStyle: DashboardCardStyle.Filled,
+            radius: DashboardRadius.Rounded,
+            density: DashboardDensity.Comfortable,
+            font: DashboardFont.Sans,
+            background: DashboardBackground.Plain,
+        },
+    },
 ];
 
 export const pickAppearance = (source: DashboardAppearance): DashboardAppearance => ({

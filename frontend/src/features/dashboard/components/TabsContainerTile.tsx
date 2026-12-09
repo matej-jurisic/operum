@@ -134,6 +134,7 @@ export function TabsContainerTile({
       withBorder
       radius="md"
       className="tabs-container"
+      data-tabs-id={widget.id}
       data-editing={isConfiguring || undefined}
     >
       {showHeader && (
