@@ -43,7 +43,7 @@ namespace Operum.Service.Integrations.Firefly
             headers.TryGetValue(FireflySignature.HeaderName, out var signature);
 
             var outcome = FireflySignature.Verify(signature, rawBody, secret, DateTime.UtcNow);
-            if (outcome != FireflySignature.Outcome.Valid)
+            if (outcome != WebhookSignature.Outcome.Valid)
             {
                 // One message for every failure: an unauthenticated caller shouldn't learn which part was wrong.
                 logger.LogWarning("Rejected a Firefly III webhook delivery: {Outcome}", outcome);

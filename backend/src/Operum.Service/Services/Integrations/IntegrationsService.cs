@@ -25,7 +25,9 @@ namespace Operum.Service.Services.Integrations
     {
         public Result<List<ProviderDto>> GetProviders()
         {
-            var providers = registry.All.Select(provider => new ProviderDto
+            var isAdmin = IsAdmin();
+
+            var providers = registry.All.Where(provider => isAdmin || !provider.AdminOnly).Select(provider => new ProviderDto
             {
                 Key = provider.Key,
                 DisplayName = provider.DisplayName,
@@ -70,7 +72,7 @@ namespace Operum.Service.Services.Integrations
             var userId = currentUserService.GetCurrentUser().Id;
 
             var provider = registry.Get(dto.Provider);
-            if (provider == null)
+            if (provider == null || (provider.AdminOnly && !IsAdmin()))
                 return Result.Failure(ResultStatusCodes.BadRequest, Messages.Invalid("provider"));
 
             var count = await db.Integrations.CountAsync(i => i.UserId == userId);
@@ -468,6 +470,8 @@ namespace Operum.Service.Services.Integrations
         private static string NewSecret() =>
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
                 .Replace("+", "-").Replace("/", "_").TrimEnd('=');
+
+        private bool IsAdmin() => currentUserService.GetCurrentUserRoles().Contains(RoleNames.Admin);
 
         private Task<Integration?> LoadOwned(string integrationId)
         {

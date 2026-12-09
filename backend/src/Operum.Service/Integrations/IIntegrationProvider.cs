@@ -15,6 +15,9 @@ namespace Operum.Service.Integrations
         // True for anything self-hosted, where we cannot know the instance's address.
         bool RequiresBaseUrl { get; }
 
+        // Hidden from non-admins and refused on connect.
+        bool AdminOnly => false;
+
         IReadOnlyList<string> ResourceTypes { get; }
 
         // Empty for a resource type this provider does not serve.

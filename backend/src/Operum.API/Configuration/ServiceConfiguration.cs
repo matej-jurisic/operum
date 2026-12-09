@@ -4,6 +4,7 @@ using Operum.API.Middleware;
 using Operum.Model.Configuration;
 using Operum.Service.Integrations;
 using Operum.Service.Integrations.Firefly;
+using Operum.Service.Integrations.Loom;
 using Operum.Service.Integrations.Intervals;
 using Operum.Service.Integrations.MailSender;
 using Operum.Service.Services.Integrations;
@@ -101,6 +102,7 @@ namespace Operum.API.Configuration
 
             // Firefly III is push-only, so nothing here ever calls the user's instance and it needs no HttpClient.
             services.AddSingleton<IIntegrationProvider, FireflyProvider>();
+            services.AddSingleton<IIntegrationProvider, LoomProvider>();
 
             services.AddSingleton<IIntegrationProviderRegistry, IntegrationProviderRegistry>();
 

@@ -123,7 +123,7 @@ namespace Operum.Tests.Util
         /// the API would leave the account unconfirmed and unable to log in, since the mock mail
         /// sender reports itself as configured, so the user is created directly instead.
         /// </summary>
-        public async Task<(HttpClient Client, string UserName)> AuthenticatedClientForNewUser(string userNamePrefix)
+        public async Task<(HttpClient Client, string UserName)> AuthenticatedClientForNewUser(string userNamePrefix, bool admin = false)
         {
             await SeedDatabaseAsync();
 
@@ -138,6 +138,8 @@ namespace Operum.Tests.Util
                 if (!result.Succeeded)
                     throw new Exception($"Could not seed user: {string.Join(", ", result.Errors.Select(e => e.Description))}");
                 await userManager.AddToRoleAsync(user, RoleNames.User);
+                if (admin)
+                    await userManager.AddToRoleAsync(user, RoleNames.Admin);
             }
 
             var client = CreateClientWithCookies();
@@ -146,8 +148,8 @@ namespace Operum.Tests.Util
         }
 
         /// <summary>A client logged in as a brand new user, so a test doesn't run into another test's per-user limits on the shared database.</summary>
-        public async Task<HttpClient> NewUserClient(string userNamePrefix) =>
-            (await AuthenticatedClientForNewUser(userNamePrefix)).Client;
+        public async Task<HttpClient> NewUserClient(string userNamePrefix, bool admin = false) =>
+            (await AuthenticatedClientForNewUser(userNamePrefix, admin)).Client;
     }
 
     class RedirectHandler : DelegatingHandler

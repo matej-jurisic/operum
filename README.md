@@ -80,6 +80,7 @@ Pull data in from external services and map their values onto tracker fields. Yo
 |---|---|---|
 | intervals.icu | Pull on a schedule, connected with an API key | Daily wellness snapshots and activities |
 | Firefly III | Push by webhook, self-hosted (needs your instance URL) | Transactions |
+| Loom | Push by webhook, admins only | Occurrences, sent when marked done and removed when un-completed, skipped or deleted |
 
 Connecting a push provider gives you a webhook URL and a signing secret to paste into that service; the secret is shown once and can be rotated.
 

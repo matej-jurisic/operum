@@ -262,6 +262,7 @@ const IntegrationsPage = observer(function IntegrationsPage() {
                 <Group
                     align="center"
                     w="100%"
+                    maw={isMobile ? undefined : 960}
                     justify="space-between"
                     wrap="nowrap"
                 >
@@ -307,7 +308,11 @@ const IntegrationsPage = observer(function IntegrationsPage() {
                             onConnect={() => setConnectOpen(true)}
                         />
                     ) : (
-                        <Stack gap="md" pb="md">
+                        <Stack
+                            gap="md"
+                            pb="md"
+                            maw={isMobile ? undefined : 960}
+                        >
                             {integrations.map((integration) => (
                                 <IntegrationCard
                                     key={integration.id}

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Operum.Model.Constants.Integrations;
 using Operum.Model.Enums;
 using Operum.Model.Integrations;
+using Operum.Service.Integrations;
 using Operum.Service.Integrations.Firefly;
 
 namespace Operum.Tests.Tests.Integrations
@@ -63,7 +64,7 @@ namespace Operum.Tests.Tests.Integrations
             var body = """{"hello":"world"}""";
             var headers = SignedHeaders(body);
 
-            Assert.Equal(FireflySignature.Outcome.Valid,
+            Assert.Equal(WebhookSignature.Outcome.Valid,
                 FireflySignature.Verify(headers[FireflySignature.HeaderName], body, Secret, DateTime.UtcNow));
         }
 
@@ -73,7 +74,7 @@ namespace Operum.Tests.Tests.Integrations
             var body = """{"hello":"world"}""";
             var headers = SignedHeaders(body);
 
-            Assert.Equal(FireflySignature.Outcome.Mismatch,
+            Assert.Equal(WebhookSignature.Outcome.Mismatch,
                 FireflySignature.Verify(headers[FireflySignature.HeaderName], body + " ", Secret, DateTime.UtcNow));
         }
 
@@ -83,7 +84,7 @@ namespace Operum.Tests.Tests.Integrations
             var body = """{"hello":"world"}""";
             var headers = SignedHeaders(body, secret: "someone-elses-secret");
 
-            Assert.Equal(FireflySignature.Outcome.Mismatch,
+            Assert.Equal(WebhookSignature.Outcome.Mismatch,
                 FireflySignature.Verify(headers[FireflySignature.HeaderName], body, Secret, DateTime.UtcNow));
         }
 
@@ -93,7 +94,7 @@ namespace Operum.Tests.Tests.Integrations
             var body = """{"hello":"world"}""";
             var old = DateTime.UtcNow - FireflySignature.MaxAge - TimeSpan.FromMinutes(1);
 
-            Assert.Equal(FireflySignature.Outcome.Expired,
+            Assert.Equal(WebhookSignature.Outcome.Expired,
                 FireflySignature.Verify(SignedHeaders(body, old)[FireflySignature.HeaderName], body, Secret, DateTime.UtcNow));
         }
 
@@ -108,7 +109,7 @@ namespace Operum.Tests.Tests.Integrations
         public void Signature_MalformedHeaders_AreRefused(string? header)
         {
             var outcome = FireflySignature.Verify(header, "{}", Secret, DateTime.UtcNow);
-            Assert.NotEqual(FireflySignature.Outcome.Valid, outcome);
+            Assert.NotEqual(WebhookSignature.Outcome.Valid, outcome);
         }
 
         [Fact]
@@ -119,7 +120,7 @@ namespace Operum.Tests.Tests.Integrations
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var hex = FireflySignature.ComputeHex(timestamp, body, Secret);
 
-            Assert.Equal(FireflySignature.Outcome.Valid,
+            Assert.Equal(WebhookSignature.Outcome.Valid,
                 FireflySignature.Verify($"t={timestamp},v1={hex},v2=whatever", body, Secret, DateTime.UtcNow));
         }
 
