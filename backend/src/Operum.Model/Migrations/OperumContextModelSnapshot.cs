@@ -168,9 +168,6 @@ namespace Operum.Model.Migrations
                     b.Property<string>("Color")
                         .HasColumnType("text");
 
-                    b.Property<int>("ColorScheme")
-                        .HasColumnType("integer");
-
                     b.Property<int>("Density")
                         .HasColumnType("integer");
 

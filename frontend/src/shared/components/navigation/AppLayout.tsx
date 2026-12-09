@@ -77,7 +77,6 @@ const AppLayout = observer(() => {
     const canvas = pageBackground(
         chrome?.background ?? DashboardBackground.Dots,
         colorScheme === "dark" ? "dark" : "light",
-        chrome?.color ?? "brand",
     );
 
     return (

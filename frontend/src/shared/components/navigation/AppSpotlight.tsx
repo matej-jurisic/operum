@@ -60,15 +60,11 @@ const AppSpotlight = observer(() => {
             leftSection: <TbUser size={18} />,
             onClick: () => navigate("/profile"),
         },
-        ...(navigationStore.boardChrome?.colorScheme
-            ? []
-            : [
-                  {
-                      id: "toggle-theme",
-                      label: "Toggle light / dark theme",
-                      onClick: () => toggleColorScheme(),
-                  },
-              ]),
+        {
+            id: "toggle-theme",
+            label: "Toggle light / dark theme",
+            onClick: () => toggleColorScheme(),
+        },
     ];
 
     const groups: SpotlightActionGroupData[] = [

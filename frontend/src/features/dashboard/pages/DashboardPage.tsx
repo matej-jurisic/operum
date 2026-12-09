@@ -32,7 +32,6 @@ import BoardActions from "../components/BoardActions";
 import BoardFormModal, { BoardFormValues } from "../components/BoardFormModal";
 import {
     boardThemeProps,
-    forcedColorScheme,
     pickAppearance,
 } from "../appearance/boardAppearance";
 import "../appearance/BoardTheme.css";
@@ -172,12 +171,8 @@ function DashboardContent({
     const appearance = pickAppearance(activeBoard);
 
     useEffect(() => {
-        navigationStore.setBoardChrome({
-            colorScheme: forcedColorScheme(appearance.colorScheme),
-            background: appearance.background,
-            color,
-        });
-    }, [appearance.colorScheme, appearance.background, color]);
+        navigationStore.setBoardChrome({ background: appearance.background });
+    }, [appearance.background]);
     useEffect(() => () => navigationStore.setBoardChrome(null), []);
 
     return (

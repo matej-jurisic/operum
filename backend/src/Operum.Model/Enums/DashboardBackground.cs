@@ -5,6 +5,5 @@ namespace Operum.Model.Enums
         Dots = 0,
         Plain = 1,
         Grid = 2,
-        Glow = 3,
     }
 }

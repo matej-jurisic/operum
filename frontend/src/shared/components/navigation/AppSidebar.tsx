@@ -378,7 +378,6 @@ const AppSidebar = observer(
                         collapsed={collapsed}
                         userName={globalStore.currentUser?.userName}
                         colorScheme={colorScheme}
-                        colorSchemeLocked={!!navigationStore.boardChrome?.colorScheme}
                         isAdmin={isAdmin}
                         onToggleColorScheme={toggleColorScheme}
                         onIntegrations={() => go("/integrations")}
@@ -401,7 +400,6 @@ function AccountMenu({
     collapsed,
     userName,
     colorScheme,
-    colorSchemeLocked,
     isAdmin,
     onToggleColorScheme,
     onIntegrations,
@@ -412,7 +410,6 @@ function AccountMenu({
     collapsed: boolean;
     userName?: string;
     colorScheme: string;
-    colorSchemeLocked: boolean;
     isAdmin: boolean;
     onToggleColorScheme: () => void;
     onIntegrations: () => void;
@@ -484,13 +481,8 @@ function AccountMenu({
                         )
                     }
                     onClick={onToggleColorScheme}
-                    disabled={colorSchemeLocked}
                 >
-                    {colorSchemeLocked
-                        ? "Theme set by this dashboard"
-                        : colorScheme === "dark"
-                          ? "Light theme"
-                          : "Dark theme"}
+                    {colorScheme === "dark" ? "Light theme" : "Dark theme"}
                 </Menu.Item>
                 {areIntegrationsEnabled && (
                     <Menu.Item

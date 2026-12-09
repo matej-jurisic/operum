@@ -10,9 +10,7 @@ import { TrackerFilters } from "../constants/TrackerFilters";
 
 /** What the open dashboard asks of the app shell around it. */
 export interface BoardChrome {
-    colorScheme?: "light" | "dark";
     background: DashboardBackground;
-    color: string;
 }
 
 /** Which tracker-creation dialog the sidebar / command palette has asked for. */

@@ -390,12 +390,6 @@ export enum DashboardWidth {
     Narrow = 2,
 }
 
-export enum DashboardColorScheme {
-    Auto = 0,
-    Light = 1,
-    Dark = 2,
-}
-
 export enum DashboardCardStyle {
     Soft = 0,
     Outlined = 1,
@@ -425,12 +419,10 @@ export enum DashboardBackground {
     Dots = 0,
     Plain = 1,
     Grid = 2,
-    Glow = 3,
 }
 
 /** How a board looks. Every field's 0 value is the app's standard look. */
 export interface DashboardAppearance {
-    colorScheme: DashboardColorScheme;
     cardStyle: DashboardCardStyle;
     radius: DashboardRadius;
     density: DashboardDensity;

@@ -17,7 +17,6 @@ namespace Operum.Model.Models
 
         public DashboardWidth Width { get; set; }
 
-        public DashboardColorScheme ColorScheme { get; set; }
         public DashboardCardStyle CardStyle { get; set; }
         public DashboardRadius Radius { get; set; }
         public DashboardDensity Density { get; set; }

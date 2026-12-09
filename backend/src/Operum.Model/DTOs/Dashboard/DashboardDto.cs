@@ -11,7 +11,6 @@ namespace Operum.Model.DTOs.Dashboard
         public string? Icon { get; set; }
         public bool FreeLayout { get; set; }
         public DashboardWidth Width { get; set; }
-        public DashboardColorScheme ColorScheme { get; set; }
         public DashboardCardStyle CardStyle { get; set; }
         public DashboardRadius Radius { get; set; }
         public DashboardDensity Density { get; set; }

@@ -10,7 +10,6 @@ namespace Operum.Model.DTOs.Dashboard.Requests
         public string Name { get; set; } = string.Empty;
         public string? Color { get; set; }
         public string? Icon { get; set; }
-        public DashboardColorScheme ColorScheme { get; set; }
         public DashboardCardStyle CardStyle { get; set; }
         public DashboardRadius Radius { get; set; }
         public DashboardDensity Density { get; set; }

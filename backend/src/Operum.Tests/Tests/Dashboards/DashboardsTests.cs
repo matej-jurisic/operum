@@ -1245,6 +1245,37 @@ namespace Operum.Tests.Tests.Dashboards
         }
 
         [Fact]
+        public async Task DeleteDashboard_DeletesItsWidgets()
+        {
+            await _factory.SeedDatabaseAsync();
+            var client = await _factory.NewUserClient("deletewidgets");
+
+            var tracker = await CreateCapableTracker(client, "Weight");
+            var dashboardId = await CreateDashboard(client);
+
+            var chart = await client.PostAsJsonAsync($"dashboard/{dashboardId}/items", new CreateAndPlaceWidgetDto
+            {
+                ResultType = AnalyticTypes.BarChart,
+                Code = AnalyticCodes.Count,
+                Grouping = AnalyticGroupings.Exact,
+                Sources = [BarSource(tracker)]
+            });
+            Assert.Equal(HttpStatusCode.OK, chart.StatusCode);
+            var entries = await client.PostAsJsonAsync($"dashboard/{dashboardId}/items/entries",
+                new CreateAndPlaceEntriesWidgetDto { TrackerId = tracker.Id });
+            Assert.Equal(HttpStatusCode.OK, entries.StatusCode);
+
+            var deleteResponse = await client.DeleteAsync($"dashboard/{dashboardId}");
+            Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
+
+            var userId = (await Data(await client.GetAsync("users/me"))).GetProperty("id").GetString();
+            using var scope = _factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<OperumContext>();
+            Assert.Equal(0, await db.Widgets.CountAsync(w => w.OwnerId == userId));
+            Assert.Equal(0, await db.EntriesWidgets.CountAsync(w => w.OwnerId == userId));
+        }
+
+        [Fact]
         public async Task CreateAndPlaceEntriesWidget_AddsAnEntriesWidget()
         {
             await _factory.SeedDatabaseAsync();
@@ -3206,14 +3237,12 @@ namespace Operum.Tests.Tests.Dashboards
             var created = await Data(await client.PostAsJsonAsync("dashboard", new CreateDashboardDto
             {
                 Name = "Terminal",
-                ColorScheme = DashboardColorScheme.Dark,
                 CardStyle = DashboardCardStyle.Outlined,
                 Radius = DashboardRadius.Square,
                 Density = DashboardDensity.Compact,
                 Font = DashboardFont.Mono,
                 Background = DashboardBackground.Grid,
             }));
-            Assert.Equal((int)DashboardColorScheme.Dark, created.GetProperty("colorScheme").GetInt32());
             Assert.Equal((int)DashboardCardStyle.Outlined, created.GetProperty("cardStyle").GetInt32());
             Assert.Equal((int)DashboardRadius.Square, created.GetProperty("radius").GetInt32());
             Assert.Equal((int)DashboardDensity.Compact, created.GetProperty("density").GetInt32());
@@ -3225,11 +3254,10 @@ namespace Operum.Tests.Tests.Dashboards
             {
                 Name = "Notebook",
                 Font = DashboardFont.Serif,
-                Background = DashboardBackground.Glow,
+                Background = DashboardBackground.Plain,
             }));
-            Assert.Equal((int)DashboardColorScheme.Auto, updated.GetProperty("colorScheme").GetInt32());
             Assert.Equal((int)DashboardFont.Serif, updated.GetProperty("font").GetInt32());
-            Assert.Equal((int)DashboardBackground.Glow, updated.GetProperty("background").GetInt32());
+            Assert.Equal((int)DashboardBackground.Plain, updated.GetProperty("background").GetInt32());
 
             var invalidUpdate = await client.PutAsJsonAsync($"dashboard/{dashboardId}",
                 new UpdateDashboardDto { Name = "Bad", CardStyle = (DashboardCardStyle)42 });

@@ -549,8 +549,17 @@ namespace Operum.Service.Services.Dashboards
             if (dashboard == null)
                 return Result.Failure(ResultStatusCodes.NotFound, Messages.ItemNotFound("dashboard"));
 
+            // Each item owns its Widget/EntriesWidget (see RemoveDashboardItem); left behind they
+            // still count toward MaxWidgetCount with nothing able to delete them.
+            var widgetIds = dashboard.Items.Where(i => i.WidgetId != null).Select(i => i.WidgetId!).ToList();
+            var entriesWidgetIds = dashboard.Items.Where(i => i.EntriesWidgetId != null).Select(i => i.EntriesWidgetId!).ToList();
+
+            using var transaction = await db.Database.BeginTransactionAsync();
             db.Dashboards.Remove(dashboard);
             await db.SaveChangesAsync();
+            await db.Widgets.Where(w => widgetIds.Contains(w.Id)).ExecuteDeleteAsync();
+            await db.EntriesWidgets.Where(w => entriesWidgetIds.Contains(w.Id)).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
             return Result.Success();
         }
 

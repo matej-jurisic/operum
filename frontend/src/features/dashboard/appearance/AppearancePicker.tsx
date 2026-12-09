@@ -14,16 +14,13 @@ import { CSSProperties, useState } from "react";
 import { TbChevronDown } from "react-icons/tb";
 import {
     DashboardAppearance,
-    DashboardBackground,
     DashboardCardStyle,
-    DashboardColorScheme,
     DashboardRadius,
 } from "../types/DashboardDto";
 import {
     APPEARANCE_PRESETS,
     BACKGROUND_OPTIONS,
     CARD_STYLE_OPTIONS,
-    COLOR_SCHEME_OPTIONS,
     DENSITY_OPTIONS,
     FONT_OPTIONS,
     FONT_STACKS,
@@ -89,7 +86,7 @@ export function AppearancePicker({ value, color, onChange }: Props) {
                     {active ? "Customize" : "Custom"}
                 </Button>
             </Group>
-            <SimpleGrid cols={{ base: 3, xs: 5 }} spacing="xs">
+            <SimpleGrid cols={3} spacing="xs">
                 {APPEARANCE_PRESETS.map((preset) => (
                     <UnstyledButton
                         key={preset.id}
@@ -111,7 +108,6 @@ export function AppearancePicker({ value, color, onChange }: Props) {
             </SimpleGrid>
             <Collapse expanded={customizing}>
                 <Stack gap="xs" pt="xs">
-                    {field("colorScheme", "Theme", COLOR_SCHEME_OPTIONS)}
                     {field("cardStyle", "Cards", CARD_STYLE_OPTIONS)}
                     {field("radius", "Corners", RADIUS_OPTIONS)}
                     {field("density", "Density", DENSITY_OPTIONS)}
@@ -139,9 +135,7 @@ function PresetPreview({
     selected: boolean;
 }) {
     const appScheme = useComputedColorScheme("light");
-    const dark =
-        appearance.colorScheme === DashboardColorScheme.Dark ||
-        (appearance.colorScheme === DashboardColorScheme.Auto && appScheme === "dark");
+    const dark = appScheme === "dark";
     const body = dark ? "var(--mantine-color-dark-7)" : "var(--mantine-color-white)";
     const ink = dark ? "var(--mantine-color-dark-0)" : "var(--mantine-color-black)";
     const hairline = dark ? "rgba(255,255,255,0.15)" : "rgba(17,20,38,0.1)";
@@ -179,12 +173,8 @@ function PresetPreview({
             p={6}
             style={{
                 backgroundColor: body,
-                ...pageBackground(appearance.background, dark ? "dark" : "light", color),
-                backgroundSize:
-                    appearance.background === DashboardBackground.Dots ||
-                    appearance.background === DashboardBackground.Grid
-                        ? "8px 8px"
-                        : undefined,
+                ...pageBackground(appearance.background, dark ? "dark" : "light"),
+                backgroundSize: "8px 8px",
                 borderRadius: 8,
                 outline: selected ? `2px solid ${tint}` : `1px solid ${hairline}`,
                 outlineOffset: selected ? 1 : 0,
