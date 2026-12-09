@@ -10,6 +10,7 @@ import {
 } from "react";
 import { MdDragIndicator } from "react-icons/md";
 import { DragDropProvider } from "@dnd-kit/react";
+import { DragDropManager } from "@dnd-kit/dom";
 import {
   GridLayout,
   Layout,
@@ -410,7 +411,6 @@ function NestedBoard({
     childrenByGroup,
     groupMemberIds,
     groupOf,
-    parentById,
   } = useMemo(() => {
     // A stale tabs-container parent (deleted out from under it) falls back to the board.
     const tabsParentOf = (w: DashboardWidgetDto) =>
@@ -427,10 +427,6 @@ function NestedBoard({
     // grid's whole layout, not just the moved item) can carry every item's tag forward
     // unchanged instead of the save's own single parentItemId clobbering all of them.
     const groupById = new Map<string, string | null>();
-    // Read just before a drop, to tell a widget that changed grids apart from one that
-    // only moved within its own. Only ever a TabsContainer id now -- a Container tag never
-    // changes which grid a widget is on, so it needs no rescale bookkeeping.
-    const byId = new Map<string, string | null>();
 
     for (const w of widgets) {
       // A Container owns no tile of its own -- drawn as an overlay instead, never a grid item.
@@ -440,7 +436,6 @@ function NestedBoard({
       }
 
       const tabsParent = tabsParentOf(w);
-      byId.set(w.id, tabsParent);
 
       // Hidden widgets are dropped entirely; reached from the board's hidden-widgets list.
       if (w.layout.displayMode === DashboardItemDisplayMode.Hidden) continue;
@@ -471,7 +466,6 @@ function NestedBoard({
       childrenByGroup: byGroup,
       groupMemberIds: memberIds,
       groupOf: groupById,
-      parentById: byId,
     };
   }, [widgets, tabsContainerIds, groupIds]);
 
@@ -541,37 +535,63 @@ function NestedBoard({
     gridWidths.current.set(id, w);
   }, []);
 
-  // Pixel span of one column-plus-gap on the given grid (null for the board).
-  const colStepOf = (parentItemId: string | null): number | null => {
+  // Pixel span of one column-plus-gap on the grid with this key (null if not measured yet).
+  const colStepOf = (gridKey: string): number | null => {
     const margin = VARIANTS[LayoutVariants.Desktop].margin[0];
-    if (parentItemId === null) return (width + margin) / DASHBOARD_GRID_COLUMNS;
-    const bodyWidth = gridWidths.current.get(parentItemId);
+    if (gridKey === ROOT_KEY) return (width + margin) / DASHBOARD_GRID_COLUMNS;
+    const bodyWidth = gridWidths.current.get(gridKey.split(":")[0]);
     if (!bodyWidth) return null;
     return (
       (bodyWidth + margin - CONTAINER_PADDING[0] * 2) / DASHBOARD_GRID_COLUMNS
     );
   };
+  const colStepRef = useRef(colStepOf);
+  colStepRef.current = colStepOf;
 
-  const clampCol = (v: number, max: number) => Math.max(0, Math.min(max, v));
-
-  const keepSizeAcrossMove = (
-    item: LayoutItem,
-    from: string | null,
-    to: string | null,
-  ): LayoutItem => {
-    if (from === to) return item;
-    const fromStep = colStepOf(from);
-    const toStep = colStepOf(to);
-    if (!fromStep || !toStep) return item;
-    const scale = fromStep / toStep;
-    if (Math.abs(scale - 1) < 0.05) return item;
-    const w = clampCol(Math.round(item.w * scale), DASHBOARD_GRID_COLUMNS) || 1;
-    const x = clampCol(
-      Math.round(item.x * scale),
-      DASHBOARD_GRID_COLUMNS - w,
-    );
-    return { ...item, w, x };
-  };
+  // snapgrid sizes a tile entering another grid by its column count in the source grid,
+  // and tab grids have narrower columns, so the drag payload is rescaled to the hovered
+  // grid. Listeners are registered at creation so they run before snapgrid's engine.
+  const [manager] = useState(() => {
+    const m = new DragDropManager();
+    let original: Record<string, unknown> | null = null;
+    m.monitor.addEventListener("dragstart", (event) => {
+      const source = event.operation.source;
+      original = source?.data?.snapGrid ? source.data : null;
+    });
+    m.monitor.addEventListener("dragmove", (event) => {
+      const { source, target } = event.operation;
+      const move = original?.snapGrid as
+        | { kind: string; item: LayoutItem; group: string }
+        | undefined;
+      if (!source || !original || move?.kind !== "move") return;
+      const fromStep = colStepRef.current(move.group);
+      const toStep =
+        target?.id != null ? colStepRef.current(String(target.id)) : null;
+      const w =
+        fromStep && toStep && String(target?.id) !== move.group
+          ? Math.max(
+              1,
+              Math.min(
+                DASHBOARD_GRID_COLUMNS,
+                Math.round((move.item.w * fromStep) / toStep),
+              ),
+            )
+          : move.item.w;
+      const current = (source.data as { snapGrid?: { item: LayoutItem } })
+        .snapGrid;
+      if (current?.item.w === w) return;
+      source.data = {
+        ...original,
+        snapGrid: { ...move, item: { ...move.item, w } },
+      };
+    });
+    m.monitor.addEventListener("dragend", (event) => {
+      const source = event.operation.source;
+      if (source && original) source.data = original;
+      original = null;
+    });
+    return m;
+  });
 
   // A cross-grid drop fires two synchronous layout changes (leaving + joining); each grid
   // queues its latest layout here and a microtask later assembles one whole-board save.
@@ -598,16 +618,13 @@ function NestedBoard({
       flushQueued.current = false;
       const items: DashboardLayoutItemDto[] = [];
       for (const [gridKey, { parentItemId, parentTabId, layout }] of pending.current) {
-        const sized = layout.map((item) =>
-          keepSizeAcrossMove(item, parentById.get(item.i) ?? null, parentItemId),
-        );
         if (gridKey === ROOT_KEY) {
           // The root grid's own arrange reports its whole layout, not just the item that
           // moved -- Container members live here too now, so this must carry each item's
           // existing group tag forward untouched rather than stamping one shared
           // parentItemId (null) over every item and silently ungrouping them all.
           items.push(
-            ...sized.map((item) => ({
+            ...layout.map((item) => ({
               itemId: item.i,
               parentItemId: groupOf.get(item.i) ?? null,
               parentTabId: null,
@@ -618,7 +635,7 @@ function NestedBoard({
             })),
           );
         } else {
-          items.push(...toLayoutDto(sized, parentItemId, parentTabId));
+          items.push(...toLayoutDto(layout, parentItemId, parentTabId));
         }
       }
       pending.current.clear();
@@ -627,7 +644,7 @@ function NestedBoard({
   };
 
   return (
-    <DragDropProvider>
+    <DragDropProvider manager={manager}>
       {/* DragDropProvider renders no DOM element of its own, so this wrapper is what the
           group overlays position themselves against -- it sizes to exactly the root
           grid's own box (no fixed height), same coordinate space the pixel rects below
