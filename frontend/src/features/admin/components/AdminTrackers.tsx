@@ -1,39 +1,85 @@
 import { ScrollArea, Stack } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import EmptyState from "../../../shared/components/EmptyState";
 import { adminController } from "../api/adminController";
-import { AdminTrackerDto } from "../types/AdminTrackerDto";
+import { useAdminList } from "../hooks/useAdminList";
+import AdminListFooter from "./AdminListFooter";
+import AdminListToolbar from "./AdminListToolbar";
 import AdminTrackerCard from "./AdminTrackerCard";
+import AdminTrackerDetailsModal from "./AdminTrackerDetailsModal";
+
+const filterOptions = [
+    { value: "empty", label: "No entries" },
+    { value: "inactive", label: "Inactive 30+ days" },
+];
+
+const sortOptions = [
+    { value: "name", label: "Name" },
+    { value: "owner", label: "Owner" },
+    { value: "entries", label: "Most entries" },
+    { value: "updated", label: "Recently updated" },
+];
 
 export default function AdminTrackers() {
-    const [trackers, setTrackers] = useState<AdminTrackerDto[]>([]);
-    const [loaded, setLoaded] = useState(false);
-
-    useEffect(() => {
-        const load = async () => {
-            const response = await adminController.getAllTrackers();
-            setTrackers(response.data);
-            setLoaded(true);
-        };
-        load();
-    }, []);
+    const list = useAdminList(adminController.getTrackers, "name");
+    const [selectedId, setSelectedId] = useState<string>();
 
     return (
-        // The global request loader already covers the first fetch, so this stays empty
-        // until the trackers arrive.
-        <ScrollArea h="100%">
-            {!loaded ? null : trackers.length === 0 ? (
-                <EmptyState
-                    title="No trackers yet"
-                    hint="Trackers created by any user will appear here."
+        <>
+            <Stack h="100%" gap="md">
+                <AdminListToolbar
+                    search={list.search}
+                    onSearchChange={list.setSearch}
+                    searchPlaceholder="Search by name or owner"
+                    filter={list.filter}
+                    onFilterChange={list.setFilter}
+                    filterOptions={filterOptions}
+                    sort={list.sort}
+                    onSortChange={list.setSort}
+                    sortOptions={sortOptions}
                 />
-            ) : (
-                <Stack gap="md" pb="md">
-                    {trackers.map((tracker) => (
-                        <AdminTrackerCard key={tracker.id} tracker={tracker} />
-                    ))}
-                </Stack>
+                {/* The global request loader already covers the first fetch, so this
+                    stays empty until the trackers arrive. */}
+                <ScrollArea flex={1} mih={0}>
+                    {!list.loaded ? null : list.items.length === 0 ? (
+                        list.isFiltered ? (
+                            <EmptyState title="No matching trackers" />
+                        ) : (
+                            <EmptyState
+                                title="No trackers yet"
+                                hint="Trackers created by any user will appear here."
+                            />
+                        )
+                    ) : (
+                        <Stack gap="md" pb="md">
+                            {list.items.map((tracker) => (
+                                <AdminTrackerCard
+                                    key={tracker.id}
+                                    tracker={tracker}
+                                    onOpen={() => setSelectedId(tracker.id)}
+                                />
+                            ))}
+                        </Stack>
+                    )}
+                </ScrollArea>
+                {list.loaded && list.totalCount > 0 && (
+                    <AdminListFooter
+                        page={list.page}
+                        totalPages={list.totalPages}
+                        totalCount={list.totalCount}
+                        noun={["tracker", "trackers"]}
+                        onPageChange={list.setPage}
+                    />
+                )}
+            </Stack>
+
+            {selectedId && (
+                <AdminTrackerDetailsModal
+                    trackerId={selectedId}
+                    onClose={() => setSelectedId(undefined)}
+                    onChanged={list.reload}
+                />
             )}
-        </ScrollArea>
+        </>
     );
 }

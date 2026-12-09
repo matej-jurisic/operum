@@ -57,7 +57,6 @@ export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props
     const [viewId, setViewId] = useState<string | null>(config?.viewId ?? null);
     const [modes, setModes] = useState<Record<LayoutVariant, DashboardItemDisplayMode>>({
         desktop: widget?.layout.displayMode ?? DashboardItemDisplayMode.Full,
-        tablet: widget?.tabletLayout.displayMode ?? DashboardItemDisplayMode.Full,
         mobile: widget?.mobileLayout.displayMode ?? DashboardItemDisplayMode.Full,
     });
     const initialAutoHeight = widget?.autoHeight ?? false;
@@ -114,7 +113,6 @@ export function EditEntriesWidgetModal({ itemId, color, onClose, onSave }: Props
                 columnFieldIds: columnFieldIds.length ? columnFieldIds : undefined,
                 viewId,
                 displayMode: modes.desktop,
-                tabletDisplayMode: modes.tablet,
                 mobileDisplayMode: modes.mobile,
             });
             if (surface !== initialSurface || autoHeight !== initialAutoHeight)

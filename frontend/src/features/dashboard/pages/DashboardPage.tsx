@@ -16,10 +16,10 @@ import { FiCheck, FiPlus, FiZap } from "react-icons/fi";
 import {
     TbDeviceDesktop,
     TbDeviceMobile,
-    TbDeviceTablet,
     TbEyeOff,
     TbLayoutDashboard,
     TbLayoutGrid,
+    TbLayoutNavbar,
 } from "react-icons/tb";
 import { useNavigate, useParams } from "react-router-dom";
 import ConfirmationDialog from "../../../shared/components/ConfirmationDialog";
@@ -67,7 +67,6 @@ const MAX_WIDTH: Record<DashboardWidth, number | undefined> = {
 
 const PREVIEW_OPTIONS = [
     { value: LayoutVariants.Desktop, label: "Arrange desktop layout", icon: TbDeviceDesktop },
-    { value: LayoutVariants.Tablet, label: "Arrange tablet layout", icon: TbDeviceTablet },
     { value: LayoutVariants.Mobile, label: "Arrange mobile layout", icon: TbDeviceMobile },
 ];
 
@@ -104,6 +103,7 @@ function DashboardContent({
     // Arranges another layout inside a device-width frame while the viewport stays wide.
     // Cleared whenever arrange mode ends so the next session opens on the real layout.
     const [preview, setPreview] = useState<LayoutVariant | null>(null);
+    const [showGroupActions, setShowGroupActions] = useState(true);
     const [isWidgetsOpen, setIsWidgetsOpen] = useState(false);
     const [isHiddenOpen, setIsHiddenOpen] = useState(false);
     const [editingItemId, setEditingItemId] = useState<string>();
@@ -115,6 +115,7 @@ function DashboardContent({
     // that they still exist.
     const hiddenCount = notOnLayout(widgets, activeVariant).length;
     const toolbarWidgets = widgets.filter((w) => isShownOn(w, activeVariant));
+    const hasGroups = widgets.some((w) => w.type === WidgetTypes.Container);
 
     // A group has no placement of its own; removing it just ungroups its widgets.
     const requestRemove = useCallback(
@@ -152,7 +153,7 @@ function DashboardContent({
     );
 
     const isMobile = useMediaQuery("(max-width: 48em)");
-    // Only offered above the narrow breakpoint (900px), where "Desktop" actually shows the
+    // Only offered well above the narrow breakpoint (600px), where "Desktop" actually shows the
     // nested board and the mobile frame is a genuine preview rather than the real layout.
     const canPreviewMobile = useMediaQuery("(min-width: 60em)");
 
@@ -237,6 +238,36 @@ function DashboardContent({
                                 </Group>
                             ) : (
                                 `Hidden (${hiddenCount})`
+                            )}
+                        </Button>
+                    )}
+                    {isConfiguring && hasGroups && (
+                        <Button
+                            size="sm"
+                            radius="xl"
+                            variant={showGroupActions ? "light" : "outline"}
+                            color={color}
+                            px={isMobile ? "xs" : undefined}
+                            leftSection={
+                                isMobile ? undefined : <TbLayoutNavbar size={16} />
+                            }
+                            aria-pressed={showGroupActions}
+                            aria-label={
+                                isMobile
+                                    ? showGroupActions
+                                        ? "Hide group actions"
+                                        : "Show group actions"
+                                    : undefined
+                            }
+                            onClick={() => setShowGroupActions((v) => !v)}
+                            style={{ flexShrink: 0 }}
+                        >
+                            {isMobile ? (
+                                <TbLayoutNavbar size={16} />
+                            ) : showGroupActions ? (
+                                "Hide group actions"
+                            ) : (
+                                "Show group actions"
                             )}
                         </Button>
                     )}
@@ -328,6 +359,7 @@ function DashboardContent({
                     widgets={widgets}
                     color={color}
                     isConfiguring={isConfiguring}
+                    showGroupActions={showGroupActions}
                     freeLayout={activeBoard.freeLayout ?? false}
                     preview={preview}
                     onVariantChange={setActiveVariant}

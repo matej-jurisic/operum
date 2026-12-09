@@ -273,21 +273,6 @@ namespace Operum.Model.Migrations
                     b.Property<int>("Surface")
                         .HasColumnType("integer");
 
-                    b.Property<int>("TabletDisplayMode")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TabletH")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TabletW")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TabletX")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TabletY")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1258,6 +1243,9 @@ namespace Operum.Model.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DefaultPage")
                         .HasColumnType("text");
 
@@ -1267,6 +1255,9 @@ namespace Operum.Model.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");

@@ -646,7 +646,6 @@ export function CustomAnalyticForm({ onBack, onAdd, presetResultType }: Props) {
                 onlyVariant={activeVariant}
                 modes={{
                     desktop: displayMode,
-                    tablet: displayMode,
                     mobile: displayMode,
                 }}
                 onModeChange={(_, mode) => setDisplayMode(mode)}

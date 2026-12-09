@@ -10,10 +10,11 @@ interface Props {
     onRemove?: (itemId: string) => void;
 }
 
-/** Arrange-mode icons for a widget pinned to the board toolbar. */
+/** Arrange-mode icons for a widget pinned to the board toolbar, overlaid on the item so
+    arranging never changes the toolbar's layout. */
 export function ToolbarItemControls({ itemId, color, onEdit, onUnpin, onRemove }: Props) {
     return (
-        <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
+        <Group gap={4} wrap="nowrap" className="board-toolbar-item-controls">
             {onEdit && (
                 <ActionIcon
                     size="sm"

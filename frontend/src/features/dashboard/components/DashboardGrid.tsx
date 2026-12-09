@@ -37,7 +37,6 @@ import {
   DashboardTileCallbacks,
   ROOT_KEY,
   ROW_HEIGHT,
-  TABLET_PREVIEW_WIDTH,
   VARIANTS,
   GroupHeaderSlot,
   compactLayout,
@@ -64,6 +63,8 @@ interface Props extends DashboardTileCallbacks {
   widgets: DashboardWidgetDto[];
   color: string | undefined;
   isConfiguring: boolean;
+  /** Arrange mode only: off renders group headers as they read, so the layout matches. */
+  showGroupActions: boolean;
   /** Widgets stay where they are dropped instead of floating up. */
   freeLayout: boolean;
   /** Boxes the board to a device-width frame so that layout renders and drags save to it,
@@ -92,6 +93,7 @@ export function DashboardGrid({
   widgets: allWidgets,
   color,
   isConfiguring,
+  showGroupActions,
   freeLayout,
   preview = null,
   onVariantChange,
@@ -137,6 +139,7 @@ export function DashboardGrid({
     width,
     color,
     isConfiguring,
+    groupActions: isConfiguring && showGroupActions,
     onLayoutSave,
     ...callbacks,
     onContentHeight,
@@ -160,15 +163,6 @@ export function DashboardGrid({
   // it renders into; the frame carries the border and inset instead.
   if (preview === LayoutVariants.Mobile)
     return <div className="dashboard-mobile-frame">{board}</div>;
-  if (preview === LayoutVariants.Tablet)
-    return (
-      <div
-        className="dashboard-mobile-frame"
-        style={{ maxWidth: TABLET_PREVIEW_WIDTH }}
-      >
-        {board}
-      </div>
-    );
   return board;
 }
 
@@ -177,6 +171,7 @@ interface BoardProps extends DashboardTileCallbacks {
   width: number;
   color: string | undefined;
   isConfiguring: boolean;
+  groupActions: boolean;
   onLayoutSave: (
     variant: LayoutVariant,
     layout: DashboardLayoutItemDto[],
@@ -209,7 +204,7 @@ function distributedInStoredRows(displayed: Layout, members: Layout): Layout {
 }
 
 // -- The narrow grids -------------------------------------------------------------------
-// A tablet or phone flattens containers away: every widget sits on one grid in reading
+// A phone flattens containers away: every widget sits on one grid in reading
 // order. A TabsContainer's tab structure has no flat equivalent, so its children just join
 // the flow with no trace of the tabs left. A Container is different: it owns no placement
 // of its own on any grid, so its members already flow here independently via their own
@@ -221,6 +216,7 @@ function FlatBoard({
   width,
   color,
   isConfiguring,
+  groupActions,
   onLayoutSave,
   ...callbacks
 }: BoardProps & { variant: LayoutVariant }) {
@@ -264,8 +260,8 @@ function FlatBoard({
   }, [widgets, shown, groupIds]);
 
   const headerGroups = useMemo(
-    () => groupsWithHeaders(groups, childrenByGroup, isConfiguring),
-    [groups, childrenByGroup, isConfiguring],
+    () => groupsWithHeaders(groups, childrenByGroup, groupActions),
+    [groups, childrenByGroup, groupActions],
   );
 
   // The stored y is never recompacted server-side when the wide grid's container tree
@@ -275,11 +271,11 @@ function FlatBoard({
       withGroupHeaders(
         layoutFor(shown, variant, cols, free, heights),
         headerGroups,
-        groupHeaderRows(variant, isConfiguring),
+        groupHeaderRows(variant, groupActions),
         cols,
         free,
       ),
-    [shown, variant, cols, free, heights, headerGroups, isConfiguring],
+    [shown, variant, cols, free, heights, headerGroups, groupActions],
   );
 
   const layoutById = useMemo(
@@ -342,7 +338,7 @@ function FlatBoard({
               <DashboardGroupHeader
                 group={group}
                 memberCount={childrenByGroup.get(group.id)?.length ?? 0}
-                isConfiguring={isConfiguring}
+                isConfiguring={groupActions}
                 color={color}
                 {...callbacks}
                 onDistributeGroup={distributeGroup}
@@ -380,6 +376,7 @@ function NestedBoard({
   width,
   color,
   isConfiguring,
+  groupActions,
   onLayoutSave,
   ...callbacks
 }: BoardProps) {
@@ -485,19 +482,19 @@ function NestedBoard({
   // alongside every other top-level widget.
   const { free, heights } = useContext(BoardGridContext);
   const headerGroups = useMemo(
-    () => groupsWithHeaders(groups, childrenByGroup, isConfiguring),
-    [groups, childrenByGroup, isConfiguring],
+    () => groupsWithHeaders(groups, childrenByGroup, groupActions),
+    [groups, childrenByGroup, groupActions],
   );
   const rootLayout = useMemo(
     () =>
       withGroupHeaders(
         layoutFor(topWidgets, LayoutVariants.Desktop, DASHBOARD_GRID_COLUMNS, free, heights),
         headerGroups,
-        groupHeaderRows(LayoutVariants.Desktop, isConfiguring),
+        groupHeaderRows(LayoutVariants.Desktop, groupActions),
         DASHBOARD_GRID_COLUMNS,
         free,
       ),
-    [topWidgets, free, heights, headerGroups, isConfiguring],
+    [topWidgets, free, heights, headerGroups, groupActions],
   );
   const rootLayoutById = useMemo(
     () => new Map(rootLayout.map((item) => [item.i, item])),
@@ -633,7 +630,7 @@ function NestedBoard({
                 <DashboardGroupHeader
                   group={group}
                   memberCount={childrenByGroup.get(group.id)?.length ?? 0}
-                  isConfiguring={isConfiguring}
+                  isConfiguring={groupActions}
                   color={color}
                   {...callbacks}
                   onDistributeGroup={(groupId) =>

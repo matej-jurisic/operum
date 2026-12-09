@@ -1,4 +1,12 @@
-import { Badge, Card, Group, Stack, Text, ThemeIcon, Title } from "@mantine/core";
+import {
+    Badge,
+    Card,
+    Group,
+    Stack,
+    Text,
+    ThemeIcon,
+    Title,
+} from "@mantine/core";
 import { createElement } from "react";
 import { resolveTrackerIcon } from "../../../shared/constants/TrackerIcons";
 import { formatRelativeTime } from "../../../shared/utils/formatters/TypeFormatter";
@@ -6,17 +14,13 @@ import { AdminTrackerDto } from "../types/AdminTrackerDto";
 
 interface Props {
     tracker: AdminTrackerDto;
+    onOpen: () => void;
 }
 
 const count = (value: number, one: string, many: string) =>
     `${value} ${value === 1 ? one : many}`;
 
-/**
- * One tracker in the admin list, drawn the way every other tracker card in the app is:
- * the colour accent on top, the tinted icon, then a dimmed meta line. It carries no
- * actions, the list being read-only, and spends that room on the owner instead.
- */
-export default function AdminTrackerCard({ tracker }: Props) {
+export default function AdminTrackerCard({ tracker, onOpen }: Props) {
     const color = tracker.color ?? "indigo";
 
     return (
@@ -25,7 +29,19 @@ export default function AdminTrackerCard({ tracker }: Props) {
             shadow="sm"
             padding="lg"
             radius="md"
-            style={{ borderTop: `3px solid var(--mantine-color-${color}-5)` }}
+            style={{
+                borderTop: `3px solid var(--mantine-color-${color}-5)`,
+                cursor: "pointer",
+            }}
+            role="button"
+            tabIndex={0}
+            onClick={onOpen}
+            onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpen();
+                }
+            }}
         >
             <Group gap="md" align="center" wrap="nowrap">
                 <ThemeIcon
@@ -65,9 +81,7 @@ export default function AdminTrackerCard({ tracker }: Props) {
                             "collaborators",
                         )}
                         {tracker.lastEntryAt &&
-                            ` · updated ${formatRelativeTime(
-                                tracker.lastEntryAt,
-                            )}`}
+                            ` · updated ${formatRelativeTime(tracker.lastEntryAt)}`}
                     </Text>
                     <Badge
                         variant="outline"

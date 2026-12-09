@@ -37,16 +37,8 @@ namespace Operum.Model.Models
         public int MobileW { get; set; }
         public int MobileH { get; set; }
 
-        // In DashboardGrid.TabletColumns columns. Like the mobile grid it is flat: always
-        // board-relative, even for a TabsContainer child.
-        public int TabletX { get; set; }
-        public int TabletY { get; set; }
-        public int TabletW { get; set; }
-        public int TabletH { get; set; }
-
         // Hidden means the item is not on that layout. Expandable is Analytic/Entries only.
         public DashboardItemDisplayMode DisplayMode { get; set; }
-        public DashboardItemDisplayMode TabletDisplayMode { get; set; }
         public DashboardItemDisplayMode MobileDisplayMode { get; set; }
 
         // Line chart widgets only; ignored by every other widget type.

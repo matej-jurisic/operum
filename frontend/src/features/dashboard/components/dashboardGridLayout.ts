@@ -16,19 +16,13 @@ import type { ShapeRect } from "./containerShape";
 /** Kept in step with DashboardGrid.Columns on the backend: a stored x/w is in these. */
 export const DASHBOARD_GRID_COLUMNS = 24;
 
-/** Kept in step with DashboardGrid.TabletColumns. */
-export const DASHBOARD_TABLET_GRID_COLUMNS = 12;
-
 /** Kept in step with DashboardGrid.MobileColumns. */
 export const DASHBOARD_MOBILE_GRID_COLUMNS = 4;
 
 /** The outer width of the frame the board is boxed into when the mobile layout is arranged
-    from a desktop-width screen. Well inside the 900px narrow breakpoint; the grid itself
+    from a desktop-width screen. Well inside the 600px narrow breakpoint; the grid itself
     renders a 16px inset narrower, matching a real phone. */
 export const MOBILE_PREVIEW_WIDTH = 400;
-
-/** Same idea for the tablet layout; inside the tablet breakpoint range. */
-export const TABLET_PREVIEW_WIDTH = 800;
 
 // Effective snap step is rowHeight + margin (18px). See migration HalveDashboardGridRowHeight,
 // which doubled every stored y/h to keep existing boards on the same pixels.
@@ -58,14 +52,12 @@ export const ROOT_KEY = "__root__";
 // Breakpoint names double as the variant an arrangement is stored under, so the grid
 // reported here is also the grid a placement gets saved to.
 const BREAKPOINTS: Record<LayoutVariant, number> = {
-  [LayoutVariants.Desktop]: 900,
-  [LayoutVariants.Tablet]: 600,
+  [LayoutVariants.Desktop]: 600,
   [LayoutVariants.Mobile]: 0,
 };
 
 export const COLS: Record<LayoutVariant, number> = {
   [LayoutVariants.Desktop]: DASHBOARD_GRID_COLUMNS,
-  [LayoutVariants.Tablet]: DASHBOARD_TABLET_GRID_COLUMNS,
   [LayoutVariants.Mobile]: DASHBOARD_MOBILE_GRID_COLUMNS,
 };
 
@@ -84,12 +76,6 @@ export const VARIANTS: Record<LayoutVariant, VariantConfig> = {
   [LayoutVariants.Desktop]: {
     margin: [16, 16],
     fallbackWidth: 12,
-  },
-  // Desktop's vertical gap, so a height carried over from desktop renders the same.
-  [LayoutVariants.Tablet]: {
-    margin: [16, 16],
-    fallbackWidth: 6,
-    dragHandle: `.${DRAG_HANDLE_CLASS}`,
   },
   [LayoutVariants.Mobile]: {
     margin: [8, 8],
@@ -113,16 +99,13 @@ export const placementOf = (
 ): DashboardWidgetLayoutDto =>
   variant === LayoutVariants.Mobile
     ? widget.mobileLayout
-    : variant === LayoutVariants.Tablet
-      ? widget.tabletLayout
-      : widget.layout;
+    : widget.layout;
 
 export const isShownOn = (widget: DashboardWidgetDto, variant: LayoutVariant) =>
   placementOf(widget, variant)?.displayMode !== DashboardItemDisplayMode.Hidden;
 
 const LAYOUT_NAMES: Record<LayoutVariant, string> = {
   [LayoutVariants.Desktop]: "desktop",
-  [LayoutVariants.Tablet]: "tablet",
   [LayoutVariants.Mobile]: "mobile",
 };
 
@@ -135,7 +118,6 @@ export const notOnLayout = (widgets: DashboardWidgetDto[], variant: LayoutVarian
 /** A single mode applied to every layout, for a widget being created. */
 export const sameModeEverywhere = (mode: DashboardItemDisplayMode) => ({
   displayMode: mode,
-  tabletDisplayMode: mode,
   mobileDisplayMode: mode,
 });
 

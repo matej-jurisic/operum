@@ -26,9 +26,19 @@
 }
 
 .board-toolbar-item {
+    position: relative;
     height: 36px;
     max-width: 100%;
     min-width: 0;
+}
+
+.board-toolbar-item-controls {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    justify-content: center;
+    border-radius: var(--mantine-radius-md);
+    background: color-mix(in srgb, var(--widget-surface) 80%, transparent);
 }
 
 .board-toolbar-filter {

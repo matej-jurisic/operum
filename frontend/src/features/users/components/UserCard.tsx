@@ -10,16 +10,35 @@ import {
     useMantineTheme,
 } from "@mantine/core";
 import { CiMail, CiTrash, CiUser } from "react-icons/ci";
-import { UserDto } from "../../auth/types/UserDto";
+import {
+    formatDateOnly,
+    formatRelativeTime,
+} from "../../../shared/utils/formatters/TypeFormatter";
+import { AdminUserDto } from "../../admin/types/AdminUserDto";
 
 interface Props {
-    user: UserDto;
+    user: AdminUserDto;
     /** Admins can edit or delete anyone but themselves, so those buttons are dropped here. */
     isCurrentUser: boolean;
-    onEditRoles: (user: UserDto) => void;
-    onConfirmMail: (user: UserDto) => void;
-    onDelete: (user: UserDto) => void;
+    onEditRoles: (user: AdminUserDto) => void;
+    onConfirmMail: (user: AdminUserDto) => void;
+    onDelete: (user: AdminUserDto) => void;
 }
+
+const count = (value: number, one: string, many: string) =>
+    `${value.toLocaleString()} ${value === 1 ? one : many}`;
+
+const activityOf = (user: AdminUserDto) =>
+    [
+        user.createdAt && `joined ${formatDateOnly(user.createdAt)}`,
+        user.lastSeenAt
+            ? `seen ${formatRelativeTime(user.lastSeenAt)}`
+            : "never seen",
+        count(user.trackerCount, "tracker", "trackers"),
+        count(user.entryCount, "entry", "entries"),
+    ]
+        .filter(Boolean)
+        .join(" · ");
 
 const initialsOf = (userName: string) =>
     userName
@@ -77,6 +96,9 @@ export default function UserCard({
                     </Group>
                     <Text c="dimmed" size="sm" className="wrapped-text">
                         {user.email}
+                    </Text>
+                    <Text c="dimmed" size="xs">
+                        {activityOf(user)}
                     </Text>
                     <Group gap="xs" wrap="wrap">
                         {user.roles.length > 0 ? (

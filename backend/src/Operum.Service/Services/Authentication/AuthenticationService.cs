@@ -197,6 +197,9 @@ namespace Operum.Service.Services.Authentication
         {
             var token = await tokenService.SetAuthTokenCookie(user);
             await tokenService.SetRefreshTokenCookie(user);
+            await db.Users
+                .Where(u => u.Id == user.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.LastSeenAt, DateTime.UtcNow));
 
             var roles = await userManager.GetRolesAsync(user);
 

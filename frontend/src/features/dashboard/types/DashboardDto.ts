@@ -324,7 +324,6 @@ export interface DashboardWidgetLayoutDto extends WidgetLayoutDto {
 
 export const LayoutVariants = {
     Desktop: "desktop",
-    Tablet: "tablet",
     Mobile: "mobile",
 } as const;
 
@@ -342,8 +341,6 @@ export interface DashboardWidgetDto {
     parentTabId?: string;
     layout: DashboardWidgetLayoutDto;
     mobileLayout: DashboardWidgetLayoutDto;
-    /** In DASHBOARD_TABLET_GRID_COLUMNS columns; flat like the mobile grid. */
-    tabletLayout: DashboardWidgetLayoutDto;
     config?: string;
     analytic?: AnalyticDto;
     quickAddTracker?: QuickAddTrackerDto;
@@ -478,7 +475,6 @@ export interface DashboardItemDto {
     parentTabId?: string;
     layout: DashboardWidgetLayoutDto;
     mobileLayout: DashboardWidgetLayoutDto;
-    tabletLayout: DashboardWidgetLayoutDto;
     config?: string;
     name: string;
     /** The widget's own name, before the auto-generated fallback in `name` is applied. Null
@@ -550,7 +546,6 @@ export interface CreateAndPlaceWidgetDto {
     /** Goal widgets only: a GoalDirection value. Left unset behaves as HigherIsBetter. */
     goalDirection?: string;
     displayMode?: DashboardItemDisplayMode;
-    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode?: DashboardItemDisplayMode;
     /** Line charts only; defaults to true (0-anchored) server-side when omitted. */
     yAxisFromZero?: boolean;
@@ -577,7 +572,6 @@ export interface CreateAndPlaceEntriesWidgetDto {
     /** A view of the tracker whose filters and sorting the table reads through. */
     viewId?: string | null;
     displayMode?: DashboardItemDisplayMode;
-    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode?: DashboardItemDisplayMode;
 }
 
@@ -602,8 +596,6 @@ export interface UpdateDashboardItemDto {
         widget is placed on. Cleared when left blank, same as at creation. */
     name?: string;
     displayMode: DashboardItemDisplayMode;
-    /** Omitted leaves the stored tablet mode alone. */
-    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode: DashboardItemDisplayMode;
     /** Line charts only: whether the Y axis starts at zero or is fitted to the data range. */
     yAxisFromZero: boolean;
@@ -635,8 +627,6 @@ export interface UpdateDashboardEntriesItemDto {
     /** Null clears the view. */
     viewId?: string | null;
     displayMode: DashboardItemDisplayMode;
-    /** Omitted leaves the stored tablet mode alone. */
-    tabletDisplayMode?: DashboardItemDisplayMode;
     mobileDisplayMode: DashboardItemDisplayMode;
 }
 

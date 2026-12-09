@@ -17,6 +17,11 @@ namespace Operum.Model.Models
         /// Null means fall back to the default dashboard.
         public string? DefaultPage { get; set; }
 
+        public DateTime? CreatedAt { get; set; } = DateTime.UtcNow;
+
+        /// Set on every login and token refresh.
+        public DateTime? LastSeenAt { get; set; }
+
         public virtual List<RefreshToken> RefreshTokens { get; set; } = [];
     }
 }

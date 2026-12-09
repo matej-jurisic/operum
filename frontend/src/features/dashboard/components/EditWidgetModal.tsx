@@ -86,7 +86,6 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
   const [code, setCode] = useState("");
   const [modes, setModes] = useState<Record<LayoutVariant, DashboardItemDisplayMode>>({
     desktop: DashboardItemDisplayMode.Full,
-    tablet: DashboardItemDisplayMode.Full,
     mobile: DashboardItemDisplayMode.Full,
   });
   const [isLineChart, setIsLineChart] = useState(false);
@@ -208,7 +207,6 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
       setCode(item.code);
       setModes({
         desktop: item.layout.displayMode,
-        tablet: item.tabletLayout.displayMode,
         mobile: item.mobileLayout.displayMode,
       });
       setIsLineChart(item.resultType === AnalyticResultTypeEnum.LineChart);
@@ -256,7 +254,6 @@ export function EditWidgetModal({ itemId, color, onClose, onSave }: Props) {
       await onSave(itemId, {
         name: name.trim(),
         displayMode: modes.desktop,
-        tabletDisplayMode: modes.tablet,
         mobileDisplayMode: modes.mobile,
         yAxisFromZero,
         matchedValuesOnly,

@@ -1,6 +1,5 @@
 import api from "../../../shared/api/api";
 import { ApiResponse } from "../../../shared/types/ApiResponse";
-import { UserDto } from "../../auth/types/UserDto";
 import { ChangeUserRoleDto } from "../types/requests/ChangeUserRoleDto";
 
 export const usersController = {
@@ -9,12 +8,9 @@ export const usersController = {
     },
     changeRole: async (
         userId: string,
-        request: ChangeUserRoleDto
+        request: ChangeUserRoleDto,
     ): Promise<ApiResponse> => {
         return await api.post(`/users/${userId}/role`, request);
-    },
-    getUserList: async (): Promise<ApiResponse<UserDto[]>> => {
-        return await api.get("/users/all");
     },
     cnofirmEmail: async (userId: string): Promise<ApiResponse> => {
         return api.post(`/users/${userId}/confirm-email`);

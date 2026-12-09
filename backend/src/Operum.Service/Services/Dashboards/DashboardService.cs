@@ -614,7 +614,6 @@ namespace Operum.Service.Services.Dashboards
             {
                 WidgetId = widget.Id,
                 DisplayMode = dto.DisplayMode,
-                TabletDisplayMode = dto.TabletDisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode,
                 YAxisFromZero = dto.YAxisFromZero,
                 Color = dto.Color,
@@ -678,7 +677,6 @@ namespace Operum.Service.Services.Dashboards
                 Type = item.Type,
                 Layout = MapToLayoutDto(item),
                 MobileLayout = MapToMobileLayoutDto(item),
-                TabletLayout = MapToTabletLayoutDto(item),
                 Config = item.Config,
                 ResultType = widget.ResultType,
                 Code = widget.Code,
@@ -719,7 +717,6 @@ namespace Operum.Service.Services.Dashboards
                 Type = DashboardWidgetTypes.Analytic,
                 WidgetId = widget.Id,
                 DisplayMode = dto.DisplayMode,
-                TabletDisplayMode = dto.TabletDisplayMode ?? dto.DisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode,
                 YAxisFromZero = dto.YAxisFromZero,
                 Color = string.IsNullOrEmpty(dto.Color) ? null : dto.Color,
@@ -742,10 +739,6 @@ namespace Operum.Service.Services.Dashboards
             item.Y = items.Count > 0 ? items.Max(i => i.Y + i.H) : 0;
             item.W = width;
             item.H = height;
-            item.TabletX = 0;
-            item.TabletY = items.Count > 0 ? items.Max(i => i.TabletY + i.TabletH) : 0;
-            item.TabletW = DashboardGrid.TabletWidthFor(width);
-            item.TabletH = height;
             item.MobileX = 0;
             item.MobileY = items.Count > 0 ? items.Max(i => i.MobileY + i.MobileH) : 0;
             item.MobileW = DashboardGrid.MobileColumns;
@@ -766,7 +759,6 @@ namespace Operum.Service.Services.Dashboards
         private static DashboardItemDisplayMode DisplayModeIn(DashboardItem item, string variant) => variant switch
         {
             DashboardLayoutVariants.Mobile => item.MobileDisplayMode,
-            DashboardLayoutVariants.Tablet => item.TabletDisplayMode,
             _ => item.DisplayMode
         };
 
@@ -775,7 +767,6 @@ namespace Operum.Service.Services.Dashboards
             switch (variant)
             {
                 case DashboardLayoutVariants.Mobile: item.MobileDisplayMode = mode; break;
-                case DashboardLayoutVariants.Tablet: item.TabletDisplayMode = mode; break;
                 default: item.DisplayMode = mode; break;
             }
         }
@@ -1271,7 +1262,6 @@ namespace Operum.Service.Services.Dashboards
                 ColumnFieldIds = dto.ColumnFieldIds,
                 ViewId = dto.ViewId,
                 DisplayMode = dto.DisplayMode,
-                TabletDisplayMode = dto.TabletDisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode
             }, onlyIn);
         }
@@ -1302,7 +1292,6 @@ namespace Operum.Service.Services.Dashboards
                     ViewId = view.Data
                 }, ConfigJsonOptions),
                 DisplayMode = dto.DisplayMode,
-                TabletDisplayMode = dto.TabletDisplayMode ?? dto.DisplayMode,
                 MobileDisplayMode = dto.MobileDisplayMode
             };
             PlaceAtBottom(dashboard, item, DashboardGrid.EntriesSize);
@@ -1590,7 +1579,6 @@ namespace Operum.Service.Services.Dashboards
 
             item.DisplayMode = dto.DisplayMode;
             item.MobileDisplayMode = dto.MobileDisplayMode;
-            if (dto.TabletDisplayMode.HasValue) item.TabletDisplayMode = dto.TabletDisplayMode.Value;
             item.YAxisFromZero = dto.YAxisFromZero;
             item.GoalConditionalTargets = conditionalTargetsJson;
             item.Color = string.IsNullOrEmpty(dto.Color) ? null : dto.Color;
@@ -1673,7 +1661,6 @@ namespace Operum.Service.Services.Dashboards
             }, ConfigJsonOptions);
             item.DisplayMode = dto.DisplayMode;
             item.MobileDisplayMode = dto.MobileDisplayMode;
-            if (dto.TabletDisplayMode.HasValue) item.TabletDisplayMode = dto.TabletDisplayMode.Value;
 
             await db.SaveChangesAsync();
 
@@ -1794,11 +1781,6 @@ namespace Operum.Service.Services.Dashboards
             if (variant == DashboardLayoutVariants.Mobile)
             {
                 item.MobileY = flat.Select(i => i.MobileY + i.MobileH).DefaultIfEmpty(0).Max();
-                return;
-            }
-            if (variant == DashboardLayoutVariants.Tablet)
-            {
-                item.TabletY = flat.Select(i => i.TabletY + i.TabletH).DefaultIfEmpty(0).Max();
                 return;
             }
 
@@ -1969,15 +1951,6 @@ namespace Operum.Service.Services.Dashboards
                 item.MobileH = height;
                 item.MobileX = Math.Clamp(x, 0, columns - width);
                 item.MobileY = Math.Max(y, 0);
-                return;
-            }
-
-            if (variant == DashboardLayoutVariants.Tablet)
-            {
-                item.TabletW = width;
-                item.TabletH = height;
-                item.TabletX = Math.Clamp(x, 0, columns - width);
-                item.TabletY = Math.Max(y, 0);
                 return;
             }
 
@@ -2156,7 +2129,6 @@ namespace Operum.Service.Services.Dashboards
             ParentTabId = item.ParentTabId,
             Layout = MapToLayoutDto(item),
             MobileLayout = MapToMobileLayoutDto(item),
-            TabletLayout = MapToTabletLayoutDto(item),
             Config = item.Config,
             Name = ResolveItemName(item),
             RawName = ResolveRawName(item),
@@ -2230,15 +2202,6 @@ namespace Operum.Service.Services.Dashboards
             DisplayMode = i.MobileDisplayMode
         };
 
-        private static DashboardWidgetLayoutDto MapToTabletLayoutDto(DashboardItem i) => new()
-        {
-            X = i.TabletX,
-            Y = i.TabletY,
-            W = i.TabletW,
-            H = i.TabletH,
-            DisplayMode = i.TabletDisplayMode
-        };
-
         private static DashboardWidgetDto MapToWidgetDto(
             DashboardItem item,
             AnalyticDto? analytic,
@@ -2254,7 +2217,6 @@ namespace Operum.Service.Services.Dashboards
             ParentTabId = item.ParentTabId,
             Layout = MapToLayoutDto(item),
             MobileLayout = MapToMobileLayoutDto(item),
-            TabletLayout = MapToTabletLayoutDto(item),
             Config = item.Config,
             Analytic = analytic,
             QuickAddTracker = quickAddTracker,

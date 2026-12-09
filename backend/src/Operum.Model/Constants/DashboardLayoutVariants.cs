@@ -5,10 +5,9 @@ namespace Operum.Model.Constants
     public static class DashboardLayoutVariants
     {
         public const string Desktop = "desktop";
-        public const string Tablet = "tablet";
         public const string Mobile = "mobile";
 
-        public static readonly HashSet<string> All = [Desktop, Tablet, Mobile];
+        public static readonly HashSet<string> All = [Desktop, Mobile];
 
         public static bool IsValid(string variant) => All.Contains(variant);
     }

@@ -3158,14 +3158,11 @@ namespace Operum.Tests.Tests.Dashboards
             var widgets = await Widgets(client, dashboardId);
             var header = WidgetById(widgets, headerId);
             Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(header, "layout"));
-            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(header, "tabletLayout"));
             Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(header, "mobileLayout"));
 
             var everywhere = WidgetById(widgets, everywhereId);
             Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(everywhere, "layout"));
-            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(everywhere, "tabletLayout"));
-            Assert.Equal(DashboardGrid.TabletWidthFor(DashboardGrid.HeaderSize.Width),
-                everywhere.GetProperty("tabletLayout").GetProperty("w").GetInt32());
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(everywhere, "mobileLayout"));
         }
 
         [Fact]
@@ -3185,28 +3182,28 @@ namespace Operum.Tests.Tests.Dashboards
 
             await client.PutAsJsonAsync($"dashboard/{dashboardId}/layout", new UpdateDashboardLayoutDto
             {
-                Variant = DashboardLayoutVariants.Tablet,
+                Variant = DashboardLayoutVariants.Desktop,
                 Items = [new DashboardLayoutItemDto { ItemId = otherId, X = 2, Y = 4, W = 6, H = 10 }]
             });
 
             var show = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{mobileOnlyId}/visibility",
-                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Tablet, Visible = true });
+                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Desktop, Visible = true });
             Assert.Equal(HttpStatusCode.OK, show.StatusCode);
 
             var hide = await client.PutAsJsonAsync($"dashboard/{dashboardId}/items/{otherId}/visibility",
-                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Desktop, Visible = false });
+                new SetDashboardItemVisibilityDto { Variant = DashboardLayoutVariants.Mobile, Visible = false });
             Assert.Equal(HttpStatusCode.OK, hide.StatusCode);
 
             var widgets = await Widgets(client, dashboardId);
             var shown = WidgetById(widgets, mobileOnlyId);
-            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(shown, "tabletLayout"));
-            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(shown, "layout"));
-            Assert.Equal(14, shown.GetProperty("tabletLayout").GetProperty("y").GetInt32());
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(shown, "layout"));
+            Assert.Equal((int)DashboardItemDisplayMode.Full, DisplayModeOn(shown, "mobileLayout"));
+            Assert.Equal(14, shown.GetProperty("layout").GetProperty("y").GetInt32());
 
             var other = WidgetById(widgets, otherId);
-            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(other, "layout"));
-            Assert.Equal(2, other.GetProperty("tabletLayout").GetProperty("x").GetInt32());
-            Assert.Equal(6, other.GetProperty("tabletLayout").GetProperty("w").GetInt32());
+            Assert.Equal((int)DashboardItemDisplayMode.Hidden, DisplayModeOn(other, "mobileLayout"));
+            Assert.Equal(2, other.GetProperty("layout").GetProperty("x").GetInt32());
+            Assert.Equal(6, other.GetProperty("layout").GetProperty("w").GetInt32());
         }
 
         [Fact]

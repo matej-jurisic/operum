@@ -32,7 +32,6 @@ const OPTIONS = [
 
 const VARIANT_ROWS: { variant: LayoutVariant; label: string }[] = [
     { variant: LayoutVariants.Desktop, label: "Desktop" },
-    { variant: LayoutVariants.Tablet, label: "Tablet" },
     { variant: LayoutVariants.Mobile, label: "Mobile" },
 ];
 

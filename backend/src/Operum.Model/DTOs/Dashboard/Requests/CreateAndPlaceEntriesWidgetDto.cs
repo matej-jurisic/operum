@@ -20,8 +20,6 @@ namespace Operum.Model.DTOs.Dashboard.Requests
 
         public DashboardItemDisplayMode DisplayMode { get; set; }
         public DashboardItemDisplayMode MobileDisplayMode { get; set; }
-        // Null copies DisplayMode when placing and leaves the stored value alone when updating.
-        public DashboardItemDisplayMode? TabletDisplayMode { get; set; }
     }
 
     public class CreateAndPlaceEntriesWidgetDtoValidator : AbstractValidator<CreateAndPlaceEntriesWidgetDto>
@@ -35,9 +33,6 @@ namespace Operum.Model.DTOs.Dashboard.Requests
                 .IsInEnum().WithMessage(x => Messages.Invalid("display mode"));
             RuleFor(x => x.MobileDisplayMode)
                 .IsInEnum().WithMessage(x => Messages.Invalid("display mode"));
-            RuleFor(x => x.TabletDisplayMode)
-                .IsInEnum().WithMessage(x => Messages.Invalid("display mode"))
-                .When(x => x.TabletDisplayMode.HasValue);
         }
     }
 }

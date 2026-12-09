@@ -342,9 +342,7 @@ export const DashboardProvider: React.FC<{
         const key =
             variant === LayoutVariants.Mobile
                 ? "mobileLayout"
-                : variant === LayoutVariants.Tablet
-                  ? "tabletLayout"
-                  : "layout";
+                : "layout";
 
         setWidgets((current) =>
             current.map((widget) => {

@@ -1,9 +1,13 @@
 import { ScrollArea, Stack } from "@mantine/core";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import ConfirmationDialog from "../../../shared/components/ConfirmationDialog";
 import EmptyState from "../../../shared/components/EmptyState";
 import globalStore from "../../../shared/stores/GlobalStore";
-import { UserDto } from "../../auth/types/UserDto";
+import { adminController } from "../../admin/api/adminController";
+import AdminListFooter from "../../admin/components/AdminListFooter";
+import AdminListToolbar from "../../admin/components/AdminListToolbar";
+import { useAdminList } from "../../admin/hooks/useAdminList";
+import { AdminUserDto } from "../../admin/types/AdminUserDto";
 import { usersController } from "../api/usersController";
 import UserCard from "./UserCard";
 import UserRolesFormDialog from "./UserRolesFormDialog";
@@ -14,33 +18,36 @@ enum OpenDialogType {
     Delete,
 }
 
+const filterOptions = [
+    { value: "unconfirmed", label: "Mail not confirmed" },
+    { value: "admins", label: "Admins" },
+    { value: "inactive", label: "Inactive 30+ days" },
+];
+
+const sortOptions = [
+    { value: "name", label: "Name" },
+    { value: "newest", label: "Newest" },
+    { value: "lastSeen", label: "Last seen" },
+    { value: "entries", label: "Most entries" },
+];
+
 export default function Users() {
-    const [users, setUsers] = useState<UserDto[]>([]);
-    const [selectedUser, setSelectedUser] = useState<UserDto>();
+    const list = useAdminList(adminController.getUsers, "name");
+    const [selectedUser, setSelectedUser] = useState<AdminUserDto>();
     const [openDialogType, setOpenDialogType] = useState<OpenDialogType>();
-    const [loaded, setLoaded] = useState(false);
+    const load = list.reload;
 
-    const load = async () => {
-        const response = await usersController.getUserList();
-        setUsers(response.data);
-        setLoaded(true);
-    };
-
-    useEffect(() => {
-        load();
-    }, []);
-
-    const handleEditRoles = (user: UserDto) => {
+    const handleEditRoles = (user: AdminUserDto) => {
         setSelectedUser(user);
         setOpenDialogType(OpenDialogType.EditRoles);
     };
 
-    const handleConfirmMail = (user: UserDto) => {
+    const handleConfirmMail = (user: AdminUserDto) => {
         setSelectedUser(user);
         setOpenDialogType(OpenDialogType.ConfirmMail);
     };
 
-    const handleDelete = (user: UserDto) => {
+    const handleDelete = (user: AdminUserDto) => {
         setSelectedUser(user);
         setOpenDialogType(OpenDialogType.Delete);
     };
@@ -52,31 +59,57 @@ export default function Users() {
 
     return (
         <>
-            {/* The global request loader already covers the first fetch, so this stays
+            <Stack h="100%" gap="md">
+                <AdminListToolbar
+                    search={list.search}
+                    onSearchChange={list.setSearch}
+                    searchPlaceholder="Search by name or email"
+                    filter={list.filter}
+                    onFilterChange={list.setFilter}
+                    filterOptions={filterOptions}
+                    sort={list.sort}
+                    onSortChange={list.setSort}
+                    sortOptions={sortOptions}
+                />
+                {/* The global request loader already covers the first fetch, so this stays
                 empty until the users arrive. */}
-            <ScrollArea h="100%">
-                {!loaded ? null : users.length === 0 ? (
-                    <EmptyState
-                        title="No users yet"
-                        hint="Registered users will appear here."
-                    />
-                ) : (
-                    <Stack gap="md" pb="md">
-                        {users.map((user) => (
-                            <UserCard
-                                key={user.id}
-                                user={user}
-                                isCurrentUser={
-                                    user.id === globalStore.currentUser?.id
-                                }
-                                onEditRoles={handleEditRoles}
-                                onConfirmMail={handleConfirmMail}
-                                onDelete={handleDelete}
+                <ScrollArea flex={1} mih={0}>
+                    {!list.loaded ? null : list.items.length === 0 ? (
+                        list.isFiltered ? (
+                            <EmptyState title="No matching users" />
+                        ) : (
+                            <EmptyState
+                                title="No users yet"
+                                hint="Registered users will appear here."
                             />
-                        ))}
-                    </Stack>
+                        )
+                    ) : (
+                        <Stack gap="md" pb="md">
+                            {list.items.map((user) => (
+                                <UserCard
+                                    key={user.id}
+                                    user={user}
+                                    isCurrentUser={
+                                        user.id === globalStore.currentUser?.id
+                                    }
+                                    onEditRoles={handleEditRoles}
+                                    onConfirmMail={handleConfirmMail}
+                                    onDelete={handleDelete}
+                                />
+                            ))}
+                        </Stack>
+                    )}
+                </ScrollArea>
+                {list.loaded && list.totalCount > 0 && (
+                    <AdminListFooter
+                        page={list.page}
+                        totalPages={list.totalPages}
+                        totalCount={list.totalCount}
+                        noun={["user", "users"]}
+                        onPageChange={list.setPage}
+                    />
                 )}
-            </ScrollArea>
+            </Stack>
 
             {openDialogType === OpenDialogType.EditRoles && selectedUser && (
                 <UserRolesFormDialog
