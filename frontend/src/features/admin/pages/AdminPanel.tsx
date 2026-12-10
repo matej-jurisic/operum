@@ -43,8 +43,9 @@ export default function AdminPanel() {
                         onChange={(value) => navigate(`/admin-panel/${value}`)}
                         h="100%"
                     >
-                        <Tabs.List>
+                        <Tabs.List style={{ flexWrap: "nowrap" }}>
                             <Tabs.Tab
+                                px={isMobile ? "xs" : undefined}
                                 value="overview"
                                 leftSection={
                                     isMobile ? (
@@ -56,6 +57,7 @@ export default function AdminPanel() {
                                     "Overview"}
                             </Tabs.Tab>
                             <Tabs.Tab
+                                px={isMobile ? "xs" : undefined}
                                 value="users"
                                 leftSection={
                                     isMobile ? <CiUser size={20} /> : undefined
@@ -65,6 +67,7 @@ export default function AdminPanel() {
                                     "Users"}
                             </Tabs.Tab>
                             <Tabs.Tab
+                                px={isMobile ? "xs" : undefined}
                                 value="trackers"
                                 leftSection={
                                     isMobile ? (
@@ -76,6 +79,7 @@ export default function AdminPanel() {
                                     "Trackers"}
                             </Tabs.Tab>
                             <Tabs.Tab
+                                px={isMobile ? "xs" : undefined}
                                 value="dashboards"
                                 leftSection={
                                     isMobile ? (
@@ -87,6 +91,7 @@ export default function AdminPanel() {
                                     "Dashboards"}
                             </Tabs.Tab>
                             <Tabs.Tab
+                                px={isMobile ? "xs" : undefined}
                                 value="templates"
                                 leftSection={
                                     isMobile ? (

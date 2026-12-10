@@ -41,6 +41,7 @@ public partial class Program
 
             await DataSeeder.SeedTrackerTypesAsync(db);
             await DataSeeder.SeedUsersAsync(userManager, roleManager, configuration);
+            await TemplateTrackerSeeder.SeedAsync(db);
         }
 
         app.UseSwagger();

@@ -225,7 +225,9 @@ const Trackers = observer(function Trackers({ isTemplates = false }: Props) {
                                     <TbLayoutGrid size={36} />
                                 </ThemeIcon>
                                 <Text fw={700} size="xl">
-                                    No trackers yet
+                                    {isTemplates
+                                        ? "No templates yet"
+                                        : "No trackers yet"}
                                 </Text>
                                 <Button
                                     leftSection={<FiZap size={16} />}
@@ -297,6 +299,7 @@ const Trackers = observer(function Trackers({ isTemplates = false }: Props) {
 
             {openDialogType === OpenDialogType.Wizard && (
                 <TrackerWizard
+                    asTemplate={isTemplates}
                     onClose={() => {
                         setOpenDialogType(undefined);
                         GetData();

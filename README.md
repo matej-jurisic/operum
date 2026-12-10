@@ -10,7 +10,7 @@ Flexible data tracking. Define your schema, log entries, build views, assemble d
 
 ### Trackers and fields
 
-A tracker is a container for one kind of data: a reading list, workout log, bug database, whatever. You define its structure with fields, then start logging entries. Each tracker has a name, color, and icon. Create one field by field, step through the guided wizard, or clone a published template. Any tracker you own can also be copied: the copy keeps its fields, constants, and views but none of its entries.
+A tracker is a container for one kind of data: a reading list, workout log, bug database, whatever. You define its structure with fields, then start logging entries. Each tracker has a name, color, and icon. Create one field by field, step through the guided wizard, or clone a published template. A set of starter templates (expenses, workouts, habits, time tracking, reading list, subscriptions, plant care, job applications) is seeded on startup. Any tracker you own can also be copied: the copy keeps its fields, constants, and views but none of its entries.
 
 Supported field types: `string`, `number`, `bool`, `date`, `datetime`, `timespan`, `reference`. Each field has a name, an optional description, can be marked required, and `string` fields can carry a fixed list of select options. Which fields show, and in what order, is decided per view.
 

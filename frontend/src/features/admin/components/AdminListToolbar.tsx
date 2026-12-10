@@ -1,5 +1,14 @@
-import { Group, Select, TextInput } from "@mantine/core";
-import { CiSearch } from "react-icons/ci";
+import {
+    ActionIcon,
+    Group,
+    Indicator,
+    Popover,
+    Select,
+    Stack,
+    TextInput,
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { CiFilter, CiSearch } from "react-icons/ci";
 
 interface Option {
     value: string;
@@ -19,34 +28,70 @@ interface Props {
 }
 
 export default function AdminListToolbar(props: Props) {
+    const isMobile = useMediaQuery("(max-width: 48em)");
+
+    const filterSelect = props.filterOptions && (
+        <Select
+            w={isMobile ? undefined : 180}
+            label={isMobile ? "Filter" : undefined}
+            aria-label="Filter"
+            data={[{ value: "", label: "All" }, ...props.filterOptions]}
+            value={props.filter}
+            onChange={(value) => props.onFilterChange?.(value ?? "")}
+            allowDeselect={false}
+            comboboxProps={isMobile ? { withinPortal: false } : undefined}
+        />
+    );
+
+    const sortSelect = (
+        <Select
+            w={isMobile ? undefined : 180}
+            label={isMobile ? "Sort" : undefined}
+            aria-label="Sort"
+            data={props.sortOptions}
+            value={props.sort}
+            onChange={(value) => value && props.onSortChange(value)}
+            allowDeselect={false}
+            comboboxProps={isMobile ? { withinPortal: false } : undefined}
+        />
+    );
+
     return (
-        <Group gap="sm" wrap="wrap">
+        <Group gap="sm" wrap="nowrap">
             <TextInput
                 flex={1}
-                miw={200}
+                miw={0}
                 placeholder={props.searchPlaceholder}
                 leftSection={<CiSearch size={18} />}
                 value={props.search}
                 onChange={(e) => props.onSearchChange(e.currentTarget.value)}
             />
-            {props.filterOptions && (
-                <Select
-                    w={180}
-                    aria-label="Filter"
-                    data={[{ value: "", label: "All" }, ...props.filterOptions]}
-                    value={props.filter}
-                    onChange={(value) => props.onFilterChange?.(value ?? "")}
-                    allowDeselect={false}
-                />
+            {isMobile ? (
+                <Popover position="bottom-end" shadow="md" width={220}>
+                    <Popover.Target>
+                        <Indicator disabled={!props.filter} size={8} offset={4}>
+                            <ActionIcon
+                                size="input-sm"
+                                variant="default"
+                                aria-label="Filter and sort"
+                            >
+                                <CiFilter size={18} />
+                            </ActionIcon>
+                        </Indicator>
+                    </Popover.Target>
+                    <Popover.Dropdown>
+                        <Stack gap="sm">
+                            {filterSelect}
+                            {sortSelect}
+                        </Stack>
+                    </Popover.Dropdown>
+                </Popover>
+            ) : (
+                <>
+                    {filterSelect}
+                    {sortSelect}
+                </>
             )}
-            <Select
-                w={180}
-                aria-label="Sort"
-                data={props.sortOptions}
-                value={props.sort}
-                onChange={(value) => value && props.onSortChange(value)}
-                allowDeselect={false}
-            />
         </Group>
     );
 }

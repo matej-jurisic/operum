@@ -23,6 +23,7 @@ import { createElement, useState } from "react";
 import { FaCircle } from "react-icons/fa";
 import { MdAdd, MdCheck, MdDelete } from "react-icons/md";
 import { resolveTrackerIcon } from "../../../shared/constants/TrackerIcons";
+import { PublicityEnum } from "../../../shared/enums/PublicityEnum";
 import { fieldsController } from "../../fields/api/fieldsController";
 import { trackersController } from "../api/trackersController";
 import { TrackerDto } from "../types/TrackerDto";
@@ -32,6 +33,7 @@ interface Props {
     onClose: () => void;
     /** Called with the finished tracker; the host refreshes the nav and navigates. */
     onConfirm?: (created: TrackerDto) => void;
+    asTemplate?: boolean;
 }
 
 interface WizardField {
@@ -87,7 +89,7 @@ const FIELD_TYPE_LABEL: Record<string, string> = {
 let nextId = 0;
 const uid = () => String(++nextId);
 
-export default function TrackerWizard({ onClose, onConfirm }: Props) {
+export default function TrackerWizard({ onClose, onConfirm, asTemplate }: Props) {
     const theme = useMantineTheme();
 
     const [step, setStep] = useState(0);
@@ -163,6 +165,7 @@ export default function TrackerWizard({ onClose, onConfirm }: Props) {
                 description: description.trim() || undefined,
                 color,
                 icon,
+                trackerTypeId: asTemplate ? PublicityEnum.Draft : undefined,
             });
             const created = trackerRes.data;
             const trackerId = created?.id;
