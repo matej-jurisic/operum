@@ -9,6 +9,7 @@ using Operum.Model.DTOs.TrackerConstants.Requests;
 using Operum.Model.Enums;
 using Operum.Model.Models;
 using Operum.Service.Interfaces;
+using Operum.Service.Services.Authorization;
 using Operum.Service.Mappings.Mapper;
 using System.Globalization;
 
@@ -22,7 +23,7 @@ namespace Operum.Service.Services.Fields
             var tracker = await db.Trackers
                 .Include(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(t => t.Id == trackerId);
-            var isOwner = tracker?.OwnerId == user.Id;
+            var isOwner = currentUserService.ManagesTracker(tracker);
             var userTracker = tracker?.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
 
             if (tracker == null || (!isOwner && userTracker?.CanEditSchema != true))
@@ -76,8 +77,7 @@ namespace Operum.Service.Services.Fields
             if (constant == null)
                 return Result.Failure(ResultStatusCodes.NotFound);
 
-            var hasAccess = constant.Tracker.OwnerId == user.Id ||
-                            constant.Tracker.ApplicationUserTrackers.Any(ut => ut.ApplicationUserId == user.Id);
+            var hasAccess = currentUserService.CanReadTracker(constant.Tracker);
             if (!hasAccess)
                 return Result.Failure(ResultStatusCodes.Forbidden);
 
@@ -94,8 +94,7 @@ namespace Operum.Service.Services.Fields
             if (tracker == null)
                 return Result.Failure(ResultStatusCodes.NotFound);
 
-            var hasAccess = tracker.OwnerId == user.Id ||
-                            tracker.ApplicationUserTrackers.Any(ut => ut.ApplicationUserId == user.Id);
+            var hasAccess = currentUserService.CanReadTracker(tracker);
             if (!hasAccess)
                 return Result.Failure(ResultStatusCodes.Forbidden);
 
@@ -119,7 +118,7 @@ namespace Operum.Service.Services.Fields
                     .ThenInclude(v => v.Filters)
                 .FirstOrDefaultAsync(c => c.Id == constantId && c.TrackerId == trackerId);
 
-            var isOwnerUpdate = constant?.Tracker.OwnerId == user.Id;
+            var isOwnerUpdate = currentUserService.ManagesTracker(constant?.Tracker);
             var utUpdate = constant?.Tracker.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
             if (constant == null || (!isOwnerUpdate && utUpdate?.CanEditSchema != true))
                 return Result.Failure(ResultStatusCodes.NotFound);
@@ -172,7 +171,7 @@ namespace Operum.Service.Services.Fields
                     .ThenInclude(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(c => c.Id == constantId && c.TrackerId == trackerId);
 
-            var isOwnerDel = constant?.Tracker.OwnerId == user.Id;
+            var isOwnerDel = currentUserService.ManagesTracker(constant?.Tracker);
             var utDel = constant?.Tracker.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
             if (constant == null || (!isOwnerDel && utDel?.CanEditSchema != true))
                 return Result.Failure(ResultStatusCodes.NotFound);

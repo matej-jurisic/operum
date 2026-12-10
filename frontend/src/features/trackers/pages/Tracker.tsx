@@ -95,7 +95,7 @@ export default function Tracker() {
     }
     if (!tracker || tracker.id !== trackerId) return <></>;
 
-    const isOwner = tracker.ownerId === globalStore.currentUser?.id;
+    const isOwner = globalStore.managesTracker(tracker);
     const canEditSchema = isOwner || tracker.currentUserCanEditSchema;
 
     return (

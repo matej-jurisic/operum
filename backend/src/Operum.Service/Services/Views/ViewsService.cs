@@ -11,6 +11,7 @@ using Operum.Model.DTOs.Views.Requests;
 using Operum.Model.Models;
 using Operum.Service.Domain.Queries;
 using Operum.Service.Interfaces;
+using Operum.Service.Services.Authorization;
 using Operum.Service.Mappings.Mapper;
 
 namespace Operum.Service.Services.Views
@@ -23,7 +24,7 @@ namespace Operum.Service.Services.Views
             var tracker = await db.Trackers
                 .Include(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(t => t.Id == trackerId);
-            var isOwner = tracker?.OwnerId == user.Id;
+            var isOwner = currentUserService.ManagesTracker(tracker);
             var userTracker = tracker?.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
             if (tracker == null || (!isOwner && userTracker?.CanEditSchema != true))
             {
@@ -71,7 +72,7 @@ namespace Operum.Service.Services.Views
                     .ThenInclude(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == viewId && x.TrackerId == trackerId);
 
-            var isOwnerView = userView?.Tracker.OwnerId == user.Id;
+            var isOwnerView = currentUserService.ManagesTracker(userView?.Tracker);
             var utView = userView?.Tracker.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
             if (userView == null || (!isOwnerView && utView?.CanEditSchema != true))
             {
@@ -112,7 +113,7 @@ namespace Operum.Service.Services.Views
             var tracker = await db.Trackers
                 .Include(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(t => t.Id == trackerId);
-            var isOwnerDel = tracker?.OwnerId == user.Id;
+            var isOwnerDel = currentUserService.ManagesTracker(tracker);
             var utDel = tracker?.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
             if (tracker == null || (!isOwnerDel && utDel?.CanEditSchema != true))
             {
@@ -140,7 +141,7 @@ namespace Operum.Service.Services.Views
                 .Include(x => x.ViewColumns.OrderBy(vc => vc.Order))
                 .FirstOrDefaultAsync(x => x.Id == viewId && x.TrackerId == trackerId);
 
-            var hasAccess = userView != null && (userView.Tracker.OwnerId == user.Id || userView.Tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(userView?.Tracker);
 
             if (userView == null || !hasAccess)
             {
@@ -158,7 +159,7 @@ namespace Operum.Service.Services.Views
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
 
             if (tracker == null || !hasAccess)
             {
@@ -184,7 +185,7 @@ namespace Operum.Service.Services.Views
             var tracker = await db.Trackers
                 .Include(t => t.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(t => t.Id == trackerId);
-            var isOwnerReorder = tracker?.OwnerId == user.Id;
+            var isOwnerReorder = currentUserService.ManagesTracker(tracker);
             var utReorder = tracker?.ApplicationUserTrackers.FirstOrDefault(ut => ut.ApplicationUserId == user.Id);
 
             if (tracker == null || (!isOwnerReorder && utReorder?.CanEditSchema != true))

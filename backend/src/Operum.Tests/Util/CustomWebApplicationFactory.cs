@@ -106,6 +106,7 @@ namespace Operum.Tests.Util
             var userManager = scopedServices.GetRequiredService<UserManager<User>>();
 
             await db.Database.EnsureCreatedAsync();
+            await DataSeeder.SeedTrackerTypesAsync(db);
             await DataSeeder.SeedUsersAsync(userManager, roleManager);
         }
 

@@ -30,6 +30,12 @@ class GlobalStore {
         );
     }
 
+    managesTracker(tracker: { ownerId?: string; trackerTypeId?: number | null }) {
+        if (!this.currentUser) return false;
+        if (tracker.ownerId === this.currentUser.id) return true;
+        return tracker.trackerTypeId != null && this.userHasRole("admin");
+    }
+
     async ensureTimezoneCaptured(patchFn: (tz: string) => Promise<void>) {
         if (!this.currentUser || this.currentUser.timeZone) return;
         try {

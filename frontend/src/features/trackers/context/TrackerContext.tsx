@@ -23,7 +23,7 @@ export const TrackerProvider: React.FC<{
         initialTracker.defaultViewId ?? null
     );
 
-    const isOwner = tracker.ownerId === globalStore.currentUser?.id;
+    const isOwner = globalStore.managesTracker(tracker);
     const canEditData = isOwner || tracker.currentUserCanEditData;
     const canEditSchema = isOwner || tracker.currentUserCanEditSchema;
 

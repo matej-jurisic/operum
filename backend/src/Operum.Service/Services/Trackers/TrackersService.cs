@@ -16,6 +16,7 @@ using Operum.Service.Domain.Queries;
 using Operum.Service.Domain.Views;
 using Operum.Service.Interfaces;
 using Operum.Service.Mappings.Mapper;
+using Operum.Service.Services.Authorization;
 
 namespace Operum.Service.Services.Trackers
 {
@@ -322,7 +323,7 @@ namespace Operum.Service.Services.Trackers
             var user = currentUserService.GetCurrentUser();
             var tracker = await db.Trackers.FindAsync(id);
 
-            if (tracker == null || tracker.OwnerId != user.Id)
+            if (tracker == null || !currentUserService.ManagesTracker(tracker))
             {
                 return Result.Failure(ResultStatusCodes.NotFound);
             }
@@ -336,8 +337,6 @@ namespace Operum.Service.Services.Trackers
         {
             var user = currentUserService.GetCurrentUser();
 
-            var isAdmin = await authorizationService.HasRole(RoleNames.Admin);
-
             var tracker = await db.Trackers
                 .Include(x => x.Fields)
                 .Include(x => x.Owner)
@@ -350,20 +349,13 @@ namespace Operum.Service.Services.Trackers
                 return Result.Failure(ResultStatusCodes.NotFound);
             }
 
-            bool hasAccess = tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id);
-
-            if (isAdmin)
-            {
-                hasAccess = hasAccess || tracker.TrackerTypeId != null;
-            }
-
-            if (!hasAccess)
+            if (!currentUserService.CanReadTracker(tracker))
             {
                 return Result.Failure(ResultStatusCodes.Forbidden);
             }
 
             var dto = mapper.Map<Tracker, TrackerDto>(tracker);
-            if (tracker.OwnerId == user.Id)
+            if (currentUserService.ManagesTracker(tracker))
             {
                 dto.CurrentUserCanEditData = true;
                 dto.CurrentUserCanEditSchema = true;
@@ -557,7 +549,7 @@ namespace Operum.Service.Services.Trackers
             var user = currentUserService.GetCurrentUser();
             var originalTracker = await db.Trackers.FindAsync(id);
 
-            if (originalTracker?.OwnerId != user.Id)
+            if (originalTracker == null || !currentUserService.ManagesTracker(originalTracker))
             {
                 return Result.Failure(ResultStatusCodes.NotFound);
             }

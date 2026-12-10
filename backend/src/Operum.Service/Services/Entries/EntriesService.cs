@@ -15,6 +15,7 @@ using Operum.Model.Extensions;
 using Operum.Model.Models;
 using Operum.Service.Domain.Views;
 using Operum.Service.Interfaces;
+using Operum.Service.Services.Authorization;
 using Operum.Service.Mappings.Mapper;
 using System.Globalization;
 using System.Text.Json;
@@ -30,7 +31,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var canWrite = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(tracker);
 
             if (tracker == null || !canWrite)
             {
@@ -95,7 +96,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
 
             if (tracker == null || !hasAccess)
             {
@@ -141,7 +142,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
 
             if (tracker == null || !hasAccess)
             {
@@ -168,7 +169,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
 
             if (tracker == null || !hasAccess)
             {
@@ -238,7 +239,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
             if (tracker == null || !hasAccess)
                 return Result.Failure(ResultStatusCodes.Forbidden);
 
@@ -302,7 +303,7 @@ namespace Operum.Service.Services.Entries
                     .ThenInclude(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == entryId && x.TrackerId == trackerId);
 
-            var canWrite = entry?.Tracker != null && (entry.Tracker.OwnerId == user.Id || entry.Tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(entry?.Tracker);
 
             if (entry == null || !canWrite)
             {
@@ -408,7 +409,7 @@ namespace Operum.Service.Services.Entries
                     .ThenInclude(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == entryId && x.TrackerId == trackerId);
 
-            var canWrite = entry?.Tracker != null && (entry.Tracker.OwnerId == user.Id || entry.Tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(entry?.Tracker);
 
             if (entry == null || !canWrite)
             {
@@ -428,9 +429,10 @@ namespace Operum.Service.Services.Entries
             if (!selection.SelectAllMatching)
             {
                 var user = currentUserService.GetCurrentUser();
+                var isAdmin = currentUserService.IsAdmin();
                 var entryIdList = selection.EntryIds;
                 var deletableIds = await db.Entries
-                    .Where(x => entryIdList.Contains(x.Id) && x.TrackerId == trackerId && (x.Tracker.OwnerId == user.Id || x.Tracker.ApplicationUserTrackers.Any(a => a.ApplicationUserId == user.Id && a.CanEditData)))
+                    .Where(x => entryIdList.Contains(x.Id) && x.TrackerId == trackerId && (x.Tracker.OwnerId == user.Id || (isAdmin && x.Tracker.TrackerTypeId != null) || x.Tracker.ApplicationUserTrackers.Any(a => a.ApplicationUserId == user.Id && a.CanEditData)))
                     .Select(x => x.Id)
                     .ToListAsync();
 
@@ -463,7 +465,7 @@ namespace Operum.Service.Services.Entries
                  .Include(x => x.ApplicationUserTrackers)
                  .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var canWrite = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(tracker);
 
             if (tracker == null || !canWrite)
             {
@@ -637,7 +639,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var hasAccess = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id));
+            var hasAccess = currentUserService.CanReadTracker(tracker);
 
             if (tracker == null || !hasAccess)
             {
@@ -757,7 +759,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var canWrite = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(tracker);
 
             if (tracker == null || !canWrite)
                 return Result.Failure(ResultStatusCodes.Forbidden);
@@ -985,7 +987,7 @@ namespace Operum.Service.Services.Entries
                 .Include(x => x.ApplicationUserTrackers)
                 .FirstOrDefaultAsync(x => x.Id == trackerId);
 
-            var canWrite = tracker != null && (tracker.OwnerId == user.Id || tracker.ApplicationUserTrackers.Any(x => x.ApplicationUserId == user.Id && x.CanEditData));
+            var canWrite = currentUserService.CanEditTrackerData(tracker);
 
             if (tracker == null || !canWrite)
                 return Result.Failure(ResultStatusCodes.Forbidden);

@@ -60,7 +60,7 @@ export default function SortableTrackerCard({
         opacity: isDragging ? 0.5 : 1,
     } as CSSProperties;
 
-    const isOwner = globalStore.currentUser?.id === tracker.ownerId;
+    const isOwner = globalStore.managesTracker(tracker);
 
     return (
         <Card
